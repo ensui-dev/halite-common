@@ -1,15 +1,15 @@
 # halite-common
 
-Shared foundation for the [Halite suite](docs/suite.md): Rust crates every Halite app uses, and the suite-level documents.
+Shared Rust crates for the Halite suite (Halite CI/CD, ID, Projects, Watch, Forge, Docs): the pieces every Halite app uses, so they look, behave and report health the same way.
 
-Planned crates (created in halite-cicd's story E1-S1, filled in as the apps need them):
-- **halite-core**: config, logging, health checks, database helpers, error pages
-- **halite-ui**: Maud components, CSS design tokens, layout, `suspense()` streaming, htmx setup
-- **halite-auth**: accounts, sessions, CSRF, roles, API tokens; OpenID Connect client for Halite ID
-- **halite-audit**: insert-only audit log
-- **halite-events**: signed event format shared between apps
+| Crate | Holds |
+|---|---|
+| `halite-core` | app identity (name and versions) and the health report every app serves at `/healthz` |
+| `halite-ui` | the Maud page layout and, later, the shared component library |
 
-Apps depend on a tagged version of this repository.
+More crates (`halite-auth`, `halite-audit`, `halite-events`) arrive as the apps need them. Apps depend on a tagged version of this repository.
+
+**Documentation:** [docs-halite](https://github.com/ensui-dev/docs-halite) — [shared crates](https://github.com/ensui-dev/docs-halite/blob/main/common/README.md), [suite vision](https://github.com/ensui-dev/docs-halite/blob/main/suite/vision.md).
 
 ## Development
 
