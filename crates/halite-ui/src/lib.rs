@@ -19,6 +19,7 @@ pub use maud::{DOCTYPE, Markup, PreEscaped, html};
 
 pub mod assets;
 pub mod stream;
+pub mod web;
 
 use assets::{HL_FILL, HL_NAV, HTMX, HTMX_PRELOAD, HTMX_SSE, STYLESHEET};
 
