@@ -11,4 +11,15 @@ Planned crates (created in halite-cicd's story E1-S1, filled in as the apps need
 
 Apps depend on a tagged version of this repository.
 
+## Development
+
+Rust is pinned in `rust-toolchain.toml` (rustup installs it on first use in this folder). Checks CI runs on every pull request:
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo deny --locked check advisories bans licenses sources
+```
+
 Licence: [MIT](LICENSE)
