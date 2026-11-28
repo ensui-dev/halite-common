@@ -7,7 +7,7 @@ Shared Rust crates for the Halite suite (Halite CI/CD, ID, Projects, Watch, Forg
 | `halite-core` | app identity (name and versions) and the health report every app serves at `/healthz` |
 | `halite-ui` | the Maud page layout and, later, the shared component library |
 
-More crates (`halite-auth`, `halite-audit`, `halite-events`) arrive as the apps need them. Apps depend on a tagged version of this repository.
+`halite-auth` (passwords, TOTP, tokens, lockout) moved here from halite-cicd for Halite ID. More crates (`halite-audit`, `halite-events`) arrive as the apps need them. Apps depend on a tagged version of this repository.
 
 **Documentation:** [docs-halite](https://github.com/ensui-dev/docs-halite) — [shared crates](https://github.com/ensui-dev/docs-halite/blob/main/common/README.md), [suite vision](https://github.com/ensui-dev/docs-halite/blob/main/suite/vision.md).
 
