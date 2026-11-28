@@ -1,0 +1,17 @@
+[package]
+name = "halite-core"
+description = "Shared plumbing for Halite apps: app identity, health reporting."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

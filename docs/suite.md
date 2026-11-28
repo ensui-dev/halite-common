@@ -1,6 +1,6 @@
 # 0. The Halite suite
 
-Status: vision, agreed 2026-11-28; Halite Watch added the same day (decisions D9–D12 in halite-cicd/docs/05-decisions.md: suite of separate apps, one repo per app + halite-common, sign-in through Halite ID, this order). Each app gets its own requirements/design/security documents when it starts.
+Status: vision, agreed 2026-11-28; Halite Watch added the same day, placed after Projects (decisions D9–D12 in halite-cicd/docs/05-decisions.md: suite of separate apps, one repo per app + halite-common, sign-in through Halite ID, this order). Each app gets its own requirements/design/security documents when it starts.
 
 ## 0.1 Goal
 
@@ -48,10 +48,10 @@ They live in their own repository, **halite-common**, released with version tags
 | 1 | **Halite CI/CD: deploys** (docs 01–05), extracting halite-ui/auth/audit/core as they're built | smallest useful piece; immediate value for Virtual Clubroom |
 | 2 | **Halite ID** | needed before a second app, so sign-in isn't built twice |
 | 3 | **Halite Projects** | the biggest current dissatisfaction; needs no Git hosting (links to Forgejo/GitHub at first) |
-| 4 | **Halite CI/CD: pipelines and runners** | builds on phase 1; triggered by Forgejo/GitHub webhooks until Forge exists |
-| 5 | **Halite Forge** | the largest app; by now UI, auth, events, CI and projects exist to plug into |
-| 6 | **Halite Docs** | links everything together |
-| ? | **Halite Watch** | added 2026-11-28; position to be confirmed (proposal: right after Halite Projects, so the suite and Virtual Clubroom are monitored early, before the bigger Forge work) |
+| 4 | **Halite Watch** | monitors the suite and Virtual Clubroom early, before the bigger Forge work (position confirmed 2026-11-28) |
+| 5 | **Halite CI/CD: pipelines and runners** | builds on phase 1; triggered by Forgejo/GitHub webhooks until Forge exists |
+| 6 | **Halite Forge** | the largest app; by now UI, auth, events, CI and projects exist to plug into |
+| 7 | **Halite Docs** | links everything together |
 
 Each phase ends with the app in daily use, replacing its outside counterpart, before the next starts in earnest.
 
