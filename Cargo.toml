@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/halite-core", "crates/halite-ui", "crates/halite-auth"]
+members = ["crates/halite-core", "crates/halite-ui", "crates/halite-auth", "crates/halite-audit"]
 
 [workspace.package]
 version = "0.1.0"
@@ -16,6 +16,9 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0"
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "password-hash", "zeroize"] }
 ring = "0.17.14"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+tracing = "0.1.44"
+tempfile = "3.27.0"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "query", "form", "json"] }
 qrcode = { version = "0.15.0", default-features = false, features = ["std", "svg"] }
 tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros"] }
