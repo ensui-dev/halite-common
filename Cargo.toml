@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/halite-core", "crates/halite-ui", "crates/halite-auth", "crates/halite-audit", "crates/halite-oidc"]
+exclude = ["fuzz"]
 
 [workspace.package]
 version = "0.1.0"
