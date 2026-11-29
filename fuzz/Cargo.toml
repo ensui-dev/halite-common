@@ -1,0 +1,32 @@
+[package]
+name = "halite-common-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+halite-oidc = { path = "../crates/halite-oidc" }
+serde_json = "1.0"
+
+# Kept out of the main workspace: fuzzing needs a nightly compiler.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "jws"
+path = "fuzz_targets/jws.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "jwk"
+path = "fuzz_targets/jwk.rs"
+test = false
+doc = false
+bench = false
