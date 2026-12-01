@@ -1,6 +1,6 @@
 [package]
 name = "halite-audit"
-description = "The append-only audit log shared by Halite apps (SQLite)."
+description = "The append-only audit log shared by Halite apps (PostgreSQL)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,7 +13,7 @@ sqlx.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-tempfile.workspace = true
+halite-db = { path = "../halite-db", version = "0.4.0", features = ["testing"] }
 tokio.workspace = true
 
 [lints]

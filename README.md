@@ -7,7 +7,8 @@ Shared Rust crates for the Halite suite (Halite CI/CD, ID, Projects, Watch, Forg
 | `halite-core` | app identity (name and versions) and the health report every app serves at `/healthz` |
 | `halite-ui` | the page shell, shared components, assets and web hardening (headers, Origin checks) |
 | `halite-auth` | passwords, TOTP, tokens and sign-in lockouts |
-| `halite-audit` | the append-only audit log, with folding of repeated events |
+| `halite-audit` | the append-only audit log (PostgreSQL), with folding of repeated events |
+| `halite-db` | PostgreSQL for the apps: connecting, health, backups and restore (`pg_dump`), the data directory's lock, a test harness (feature `testing`: a throwaway cluster, one database per test) and the one-time import from SQLite (feature `sqlite-import`) |
 | `halite-oidc` | the OpenID Connect client apps use to sign in through Halite ID (code flow with PKCE, ES256 ID tokens) |
 
 More crates (`halite-events`) arrive as the apps need them. Apps depend on a tagged version of this repository.

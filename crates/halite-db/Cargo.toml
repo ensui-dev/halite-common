@@ -1,0 +1,43 @@
+[package]
+name = "halite-db"
+description = "PostgreSQL for the Halite apps: connecting, health, backups, a test harness and the one-time import from SQLite."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# A throwaway PostgreSQL cluster and one fresh database per test (dev-dependency use).
+testing = ["dep:tokio"]
+# The one-time copy of an app's old SQLite database into PostgreSQL.
+sqlite-import = ["sqlx/sqlite"]
+
+[dependencies]
+sqlx.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+ring.workspace = true
+rustix = { version = "1.1.6", default-features = false, features = ["fs", "std"] }
+tokio = { workspace = true, optional = true, features = ["rt"] }
+
+[dev-dependencies]
+tokio.workspace = true
+tempfile.workspace = true
+sqlx = { workspace = true, features = ["sqlite"] }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "backup"
+required-features = ["testing"]
+
+[[test]]
+name = "sqlite_import"
+required-features = ["testing", "sqlite-import"]
+
+[[test]]
+name = "protected"
+required-features = ["testing"]

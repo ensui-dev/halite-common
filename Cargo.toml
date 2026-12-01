@@ -1,10 +1,10 @@
 [workspace]
 resolver = "3"
-members = ["crates/halite-core", "crates/halite-ui", "crates/halite-auth", "crates/halite-audit", "crates/halite-oidc"]
+members = ["crates/halite-core", "crates/halite-ui", "crates/halite-auth", "crates/halite-audit", "crates/halite-oidc", "crates/halite-db"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
@@ -17,7 +17,8 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0"
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "password-hash", "zeroize"] }
 ring = "0.17.14"
-sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "migrate", "macros"] }
+thiserror = "2"
 tracing = "0.1.44"
 tempfile = "3.27.0"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "query", "form", "json"] }
