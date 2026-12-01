@@ -62,6 +62,10 @@ async fn a_backup_restores_the_database_and_files_and_keeps_what_it_replaced() {
     assert_eq!(std::fs::read(data.join("ca/ca.key")).unwrap(), b"ca one", "files in subdirectories too");
     assert_eq!(std::fs::read(aside.join("ca/ca.key")).unwrap(), b"ca two");
     assert!(aside.join("database.dump").is_file(), "the replaced database was dumped first");
+    backup::verify(&spec, &aside).unwrap();
+    backup::restore(&spec, &aside).unwrap();
+    assert_eq!(rows(&db).await, ["a", "b", "c"], "going back is the same command");
+    assert_eq!(std::fs::read(data.join("secret.key")).unwrap(), b"key two");
 
     // Damage is caught, and old SQLite backups are named for what they are.
     backup::create(&spec, &into, 2).unwrap();

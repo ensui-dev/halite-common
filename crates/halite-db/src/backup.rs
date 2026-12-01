@@ -10,11 +10,11 @@
 //!
 //! Restoring needs the app stopped (it holds its [lock](crate::lock)). The backup is
 //! verified first (checksums, and `pg_restore --list` reading the dump). The current
-//! database is dumped and the replaced files are moved to `<data_dir>/pre-restore-<time>/`
-//! (the backup's files are staged first and only renamed into place once the database is
-//! replaced, so a failed database step leaves both as they were),
-//! before the database's `public` schema is replaced by the dump's, in one transaction
-//! (`pg_restore` to SQL, run by `psql --single-transaction`).
+//! database is dumped and the replaced files are moved to `<data_dir>/pre-restore-<time>/`,
+//! which gets a MANIFEST too: it's a backup itself, so going back is the same command. The
+//! database's `public` schema is replaced by the dump's in one transaction (`pg_restore` to
+//! SQL, run by `psql --single-transaction`); the backup's files are staged first and only
+//! renamed into place once that succeeded, so a failed database step changes nothing.
 //!
 //! `pg_dump`, `pg_restore` and `psql` are run from the `PATH` (or `PG_BIN`); they must be at least
 //! the server's version. A password, if the URL has one, is passed in `PGPASSWORD`, never
@@ -207,6 +207,15 @@ fn write_private(path: &Path, text: &str) -> Result<(), BackupError> {
     f.sync_all().map_err(io(path))
 }
 
+/// Writes `dir/MANIFEST` for the dump and the app's files in `dir`.
+fn write_manifest(spec: &Spec<'_>, dir: &Path) -> Result<(), BackupError> {
+    let mut manifest = format!("{}\nversion {}\ncreated {}\n", spec.format(), spec.version, unix_now());
+    for file in std::iter::once(&DUMP).chain(spec.files) {
+        let _ = writeln!(manifest, "sha256 {} {file}", sha256(&dir.join(file))?);
+    }
+    write_private(&dir.join("MANIFEST"), &manifest)
+}
+
 /// Makes a backup under `into`, then deletes the oldest backups there beyond `keep`.
 /// Returns its directory.
 ///
@@ -234,11 +243,7 @@ pub fn create(spec: &Spec<'_>, into: &Path, keep: usize) -> Result<PathBuf, Back
     for file in spec.files {
         copy_private(&spec.data_dir.join(file), &partial.join(file))?;
     }
-    let mut manifest = format!("{}\nversion {}\ncreated {}\n", spec.format(), spec.version, unix_now());
-    for file in std::iter::once(&DUMP).chain(spec.files) {
-        let _ = writeln!(manifest, "sha256 {} {file}", sha256(&partial.join(file))?);
-    }
-    write_private(&partial.join("MANIFEST"), &manifest)?;
+    write_manifest(spec, &partial)?;
     let done = into.join(&name);
     fs::rename(&partial, &done).map_err(io(&done))?;
     prune(into, keep)?;
@@ -384,7 +389,11 @@ pub fn restore(spec: &Spec<'_>, backup: &Path) -> Result<PathBuf, BackupError> {
     private_dir(spec.data_dir)?;
     let _lock = lock(spec.data_dir, spec.app)?;
     verify(spec, backup)?;
-    let aside = spec.data_dir.join(format!("pre-restore-{}", stamp(unix_now())));
+    let base = format!("pre-restore-{}", stamp(unix_now()));
+    let aside = (1..=999)
+        .map(|n| spec.data_dir.join(if n == 1 { base.clone() } else { format!("{base}-{n:03}") }))
+        .find(|p| !p.exists())
+        .unwrap_or_else(|| spec.data_dir.join(&base));
     private_dir(&aside)?;
     dump(spec.database_url, &aside.join(DUMP))?;
     // The backup's files are staged next to the current ones first, so that once the
@@ -411,6 +420,11 @@ pub fn restore(spec: &Spec<'_>, backup: &Path) -> Result<PathBuf, BackupError> {
             fs::rename(&path, &to).map_err(io(&path))?;
         }
         fs::rename(staged(file), &path).map_err(io(&path))?;
+    }
+    // What was replaced is a backup itself, so going back is the same command (it isn't
+    // one when some file didn't exist before, e.g. on a new server).
+    if spec.files.iter().all(|f| aside.join(f).is_file()) {
+        write_manifest(spec, &aside)?;
     }
     Ok(aside)
 }
