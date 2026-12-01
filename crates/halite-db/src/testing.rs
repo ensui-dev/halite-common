@@ -92,6 +92,16 @@ impl Drop for TestDb {
     }
 }
 
+/// The URL of a fresh database that lasts as long as the test process (for code that
+/// opens its own pool from a URL). The next test run drops it.
+pub async fn database_url() -> String {
+    let db = TestDb::new().await;
+    let url = db.url();
+    db.pool.close().await;
+    std::mem::forget(db);
+    url
+}
+
 /// A libpq-style URL for these options (socket directory as `host`).
 fn url_of(o: &PgConnectOptions) -> String {
     let db = o.get_database().unwrap_or("postgres");
