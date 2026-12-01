@@ -107,7 +107,7 @@ fn url_of(o: &PgConnectOptions) -> String {
     let db = o.get_database().unwrap_or("postgres");
     let user = o.get_username();
     match o.get_socket() {
-        Some(dir) => format!("postgres://{user}@/{db}?host={}&port={}", dir.display(), o.get_port()),
+        Some(dir) => format!("postgres:///{db}?host={}&port={}&user={user}", dir.display(), o.get_port()),
         None => format!("postgres://{user}@{}:{}/{db}", o.get_host(), o.get_port()),
     }
 }
@@ -233,6 +233,7 @@ mod tests {
         assert!(sqlx::query("SELECT x FROM t").execute(&b.pool).await.is_err(), "separate databases");
         let name = a.name.clone();
         assert!(a.url().contains(&name));
+        crate::options(&a.url(), "test").expect("the URL is one apps accept as database_url");
         a.pool.close().await;
         drop(a);
         let (left,): (i64,) = sqlx::query_as("SELECT count(*) FROM pg_database WHERE datname = $1")
