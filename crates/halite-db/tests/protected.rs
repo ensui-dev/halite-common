@@ -100,6 +100,7 @@ async fn the_guard_is_the_trusted_one(admin_url: &str, app: &sqlx::PgPool) {
 }
 
 #[tokio::test]
+#[allow(clippy::too_many_lines, reason = "one scenario, step after step: set up, protect, back up, restore")]
 async fn the_audit_log_is_out_of_the_apps_reach_also_after_a_restore() {
     let db = TestDb::new().await;
     let admin_url = db.url();
@@ -148,6 +149,9 @@ async fn the_audit_log_is_out_of_the_apps_reach_also_after_a_restore() {
          CREATE OR REPLACE FUNCTION audit_log_append_only() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$ BEGIN RETURN NULL; END; $$;
          ALTER TABLE audit_log DISABLE TRIGGER ALL;",
     );
+    // …and grants on the log to another role in the cluster.
+    let other = format!("t_other_{n}");
+    psql_script(&admin_url, &format!("CREATE ROLE {other}; GRANT DELETE, TRUNCATE ON audit_log TO {other};"));
     let made = backup::create(&spec, &dir.path().join("b"), 3).expect("the app can back itself up");
     sqlx::query("INSERT INTO things VALUES ('later')").execute(&app).await.unwrap();
     app.close().await;
@@ -191,6 +195,27 @@ async fn the_audit_log_is_out_of_the_apps_reach_also_after_a_restore() {
     );
     app_cannot_touch_the_log(&app).await;
     the_guard_is_the_trusted_one(&admin_url, &app).await;
+    assert_eq!(
+        psql(&admin_url, &format!("SELECT has_table_privilege('{other}', 'audit_log', 'DELETE')")),
+        "f",
+        "grants to other roles are gone"
+    );
+    // A child table of the log is refused when protecting.
+    psql_script(&admin_url, "CREATE TABLE audit_child () INHERITS (audit_log);");
+    let refused = Command::new("psql")
+        .args([
+            "--no-psqlrc",
+            "--quiet",
+            "--set=ON_ERROR_STOP=1",
+            "--single-transaction",
+            "--command",
+            &roles.protect_sql(),
+        ])
+        .arg(format!("--dbname={admin_url}"))
+        .output()
+        .unwrap();
+    assert!(!refused.status.success(), "protecting a log with a child table must fail");
+    psql_script(&admin_url, "DROP TABLE audit_child;");
     app.close().await;
 
     let postgres_url = admin_url.replace(&format!("/{database}?"), "/postgres?");
@@ -199,6 +224,6 @@ async fn the_audit_log_is_out_of_the_apps_reach_also_after_a_restore() {
     drop(db);
     let _ = Command::new("psql")
         .arg(format!("--dbname={}", admin_url.replace(&format!("/{database}?"), "/postgres?")))
-        .args(["--command", &format!("DROP ROLE IF EXISTS {app_role}; DROP ROLE IF EXISTS {owner_role};")])
+        .args(["--command", &format!("DROP ROLE IF EXISTS {app_role}; DROP ROLE IF EXISTS {owner_role}; DROP ROLE IF EXISTS {other};")])
         .output();
 }

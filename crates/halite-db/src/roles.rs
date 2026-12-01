@@ -102,6 +102,15 @@ impl Roles<'_> {
              WHERE n.nspname = 'public' AND c.relname IN ({tables}) AND c.relkind <> 'r') \
              THEN RAISE EXCEPTION 'a protected table is not a plain table'; END IF; END $$;"
         );
+        // A child table the app owns would add rows to the protected table's reads that the
+        // app could delete later.
+        let _ = writeln!(
+            sql,
+            "DO $$ BEGIN IF EXISTS (SELECT FROM pg_catalog.pg_inherits i JOIN pg_catalog.pg_class c \
+             ON c.oid IN (i.inhrelid, i.inhparent) JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = 'public' AND c.relname IN ({tables})) \
+             THEN RAISE EXCEPTION 'a protected table has inheritance parents or children'; END IF; END $$;"
+        );
         let _ = writeln!(
             sql,
             "SELECT pg_catalog.format('DROP RULE %I ON public.%I', rulename, tablename) FROM pg_catalog.pg_rules \
@@ -124,6 +133,20 @@ impl Roles<'_> {
             let _ = writeln!(sql, "ALTER TABLE {t} OWNER TO {owner};");
             let _ = writeln!(sql, "REVOKE ALL ON {t} FROM PUBLIC, {app};");
             let _ = writeln!(sql, "GRANT SELECT, INSERT ON {t} TO {app};");
+        }
+        // Whatever else was granted on them (the app owned them while a dump loaded, and could
+        // grant to other roles) goes; the owner's own entry stays.
+        let _ = writeln!(
+            sql,
+            "SELECT pg_catalog.format('REVOKE ALL ON public.%I FROM %I', c.relname, r.rolname) \
+             FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
+             CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) a JOIN pg_catalog.pg_roles r ON r.oid = a.grantee \
+             WHERE n.nspname = 'public' AND a.grantee <> c.relowner AND (c.relname IN ({tables}) OR c.oid IN \
+             (SELECT d.objid FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_class t ON t.oid = d.refobjid \
+             WHERE d.classid = 'pg_catalog.pg_class'::pg_catalog.regclass AND d.deptype IN ('a', 'i') AND t.relname IN ({tables})))\\gexec"
+        );
+        for table in self.protected_tables {
+            let _ = writeln!(sql, "GRANT SELECT, INSERT ON public.{} TO {app};", ident(table));
         }
         // pg_dump, run as the app, reads the protected tables' identity sequences.
         let _ = writeln!(sql, "GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO {app};");
