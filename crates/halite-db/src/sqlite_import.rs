@@ -51,7 +51,7 @@ pub async fn import(sqlite: &Path, pg: &PgPool, tables: &[&str]) -> Result<Vec<(
         if columns.is_empty() {
             return Err(ImportError::Mismatch(format!("table {table} doesn't exist in PostgreSQL")));
         }
-        let (existing,): (i64,) = sqlx::query_as(AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+        let (existing,): (i64,) = sqlx::query_as(AssertSqlSafe(format!("SELECT count(*) FROM \"{table}\"")))
             .fetch_one(&mut *tx)
             .await?;
         if existing != 0 {
@@ -74,7 +74,7 @@ pub async fn import(sqlite: &Path, pg: &PgPool, tables: &[&str]) -> Result<Vec<(
             sqlx::query(AssertSqlSafe(format!("SELECT {list} FROM \"{table}\""))).fetch_all(&lite).await?;
         for row in &rows {
             let mut q: QueryBuilder<Postgres> =
-                QueryBuilder::new(format!("INSERT INTO {table} ({list}) VALUES ("));
+                QueryBuilder::new(format!("INSERT INTO \"{table}\" ({list}) VALUES ("));
             let mut values = q.separated(", ");
             for (i, (name, ty, _)) in columns.iter().enumerate() {
                 match ty.as_str() {
@@ -106,13 +106,13 @@ pub async fn import(sqlite: &Path, pg: &PgPool, tables: &[&str]) -> Result<Vec<(
         for (name, _, identity) in &columns {
             if identity == "YES" {
                 sqlx::query(AssertSqlSafe(format!(
-                    "SELECT setval(pg_get_serial_sequence('{table}', '{name}'), coalesce((SELECT max(\"{name}\") FROM {table}), 0) + 1, false)"
+                    "SELECT setval(pg_get_serial_sequence('\"{table}\"', '{name}'), coalesce((SELECT max(\"{name}\") FROM \"{table}\"), 0) + 1, false)"
                 )))
                 .execute(&mut *tx)
                 .await?;
             }
         }
-        let (copied,): (i64,) = sqlx::query_as(AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+        let (copied,): (i64,) = sqlx::query_as(AssertSqlSafe(format!("SELECT count(*) FROM \"{table}\"")))
             .fetch_one(&mut *tx)
             .await?;
         if usize::try_from(copied).ok() != Some(rows.len()) {

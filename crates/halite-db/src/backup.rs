@@ -11,6 +11,8 @@
 //! Restoring needs the app stopped (it holds its [lock](crate::lock)). The backup is
 //! verified first (checksums, and `pg_restore --list` reading the dump). The current
 //! database is dumped and the replaced files are moved to `<data_dir>/pre-restore-<time>/`
+//! (the backup's files are staged first and only renamed into place once the database is
+//! replaced, so a failed database step leaves both as they were),
 //! before the database's `public` schema is replaced by the dump's, in one transaction
 //! (`pg_restore` to SQL, run by `psql --single-transaction`).
 //!
@@ -382,16 +384,27 @@ pub fn restore(spec: &Spec<'_>, backup: &Path) -> Result<PathBuf, BackupError> {
     let aside = spec.data_dir.join(format!("pre-restore-{}", stamp(unix_now())));
     private_dir(&aside)?;
     dump(spec.database_url, &aside.join(DUMP))?;
+    // The backup's files are staged next to the current ones first, so that once the
+    // database is replaced only renames remain; if the database step fails, the staged
+    // copies are removed and nothing has changed.
+    let staged = |file: &str| spec.data_dir.join(format!("{file}.restoring"));
+    for file in spec.files {
+        let _ = fs::remove_file(staged(file));
+        copy_private(&backup.join(file), &staged(file))?;
+    }
+    if let Err(e) = replace_database(spec.database_url, &backup.join(DUMP)) {
+        for file in spec.files {
+            let _ = fs::remove_file(staged(file));
+        }
+        return Err(e);
+    }
     for file in spec.files {
         let path = spec.data_dir.join(file);
         if path.exists() {
             fs::rename(&path, aside.join(file)).map_err(io(&path))?;
         }
+        fs::rename(staged(file), &path).map_err(io(&path))?;
     }
-    for file in spec.files {
-        copy_private(&backup.join(file), &spec.data_dir.join(file))?;
-    }
-    replace_database(spec.database_url, &backup.join(DUMP))?;
     Ok(aside)
 }
 
