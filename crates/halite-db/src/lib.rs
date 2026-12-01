@@ -2,7 +2,8 @@
 //!
 //! Every app keeps its own database and its own migrations; this crate holds what they
 //! share: connecting with the same limits ([`connect`]), the health check ([`healthy`]),
-//! backups and restore ([`backup`]), the data directory's lock ([`lock`]), a test harness
+//! backups and restore ([`backup`]), the data directory's lock ([`lock`]), who owns what
+//! so the audit log stays out of the app's reach ([`roles`]), a test harness
 //! (`testing`, feature `testing`) and the one-time copy of an app's old SQLite database
 //! (`sqlite_import`, feature `sqlite-import`).
 //!
@@ -17,6 +18,7 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
 pub mod backup;
 pub mod lock;
+pub mod roles;
 #[cfg(feature = "sqlite-import")]
 pub mod sqlite_import;
 #[cfg(feature = "testing")]

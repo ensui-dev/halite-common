@@ -41,6 +41,15 @@ pub fn lock(data_dir: &Path, app: &str) -> Result<DataLock, LockError> {
     let io = |e: std::io::Error| LockError::Io { path: path.clone(), message: e.to_string() };
     let file =
         OpenOptions::new().create(true).truncate(false).write(true).mode(0o600).open(&path).map_err(io)?;
+    // Created by root (a restore run with sudo), it must still be the app's to open.
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        if let (Ok(dir), Ok(mine)) = (std::fs::metadata(data_dir), file.metadata())
+            && (mine.uid() != dir.uid() || mine.gid() != dir.gid())
+        {
+            let _ = std::os::unix::fs::fchown(&file, Some(dir.uid()), Some(dir.gid()));
+        }
+    }
     match file.try_lock() {
         Ok(()) => Ok(DataLock { _file: file }),
         Err(std::fs::TryLockError::WouldBlock) => Err(LockError::Running { app: app.to_owned(), path }),

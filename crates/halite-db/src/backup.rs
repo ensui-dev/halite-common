@@ -46,6 +46,27 @@ pub struct Spec<'a> {
     pub data_dir: &'a Path,
     /// Files in `data_dir` to copy (e.g. `secret.key`, `ca/ca.key`).
     pub files: &'a [&'a str],
+    /// For restoring a protected database (see [`crate::roles`]): its roles and how to
+    /// reach PostgreSQL as its superuser. `None` where the app's role owns everything.
+    pub protection: Option<Protection<'a>>,
+}
+
+/// What a restore needs to replace a protected database.
+#[derive(Debug, Clone, Copy)]
+pub struct Protection<'a> {
+    /// The database's roles and protected objects.
+    pub roles: crate::roles::Roles<'a>,
+    /// How to run `psql` as a superuser.
+    pub admin: Admin<'a>,
+}
+
+/// How to run `psql` as a PostgreSQL superuser.
+#[derive(Debug, Clone, Copy)]
+pub enum Admin<'a> {
+    /// `runuser -u postgres -- psql` over the local socket (on the server, run as root).
+    Peer,
+    /// A superuser's URL (tests).
+    Url(&'a str),
 }
 
 impl Spec<'_> {
@@ -339,7 +360,7 @@ pub fn verify(spec: &Spec<'_>, backup: &Path) -> Result<(), BackupError> {
 /// Replaces everything in the database's `public` schema with the dump, in one
 /// transaction: the schema is dropped and recreated first, so tables that newer migrations
 /// added don't survive next to the restored ones.
-fn replace_database(url: &str, dump: &Path) -> Result<(), BackupError> {
+fn replace_database(spec: &Spec<'_>, dump: &Path, protected: bool) -> Result<(), BackupError> {
     let out = tool("pg_restore")
         .args(["--no-owner", "--no-privileges", "--file=-"])
         .arg(dump)
@@ -351,21 +372,75 @@ fn replace_database(url: &str, dump: &Path) -> Result<(), BackupError> {
             message: String::from_utf8_lossy(&out.stderr).trim().to_owned(),
         });
     }
-    let mut script = b"DROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n".to_vec();
+    if !protected {
+        let mut script = b"DROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n".to_vec();
+        script.extend_from_slice(&out.stdout);
+        return psql(&psql_for_url(spec.database_url), &script);
+    }
+    let Some(p) = spec.protection else { return Err(needs_superuser(spec)) };
+    // As the superuser: a fresh schema owned by the owner, the dump's objects created as
+    // the app (so it owns its tables again), then the protected objects back to the owner.
+    let (app, owner) = (crate::roles::ident(p.roles.app), crate::roles::ident(p.roles.owner));
+    let mut script = format!(
+        "DROP SCHEMA public CASCADE;\nCREATE SCHEMA public AUTHORIZATION {owner};\n\
+         GRANT USAGE, CREATE ON SCHEMA public TO {app};\nSET ROLE {app};\n"
+    )
+    .into_bytes();
     script.extend_from_slice(&out.stdout);
+    script.extend_from_slice(format!("\nRESET ROLE;\n{}", p.roles.protect_sql()).as_bytes());
+    let cmd = match p.admin {
+        Admin::Peer => {
+            let mut c = Command::new("runuser");
+            c.args(["-u", "postgres", "--"])
+                .arg(pg_bin_path("psql"))
+                .arg(format!("--dbname={}", p.roles.database));
+            c.current_dir("/");
+            c
+        }
+        Admin::Url(url) => psql_for_url(url),
+    };
+    psql(&cmd, &script)
+}
+
+fn pg_bin_path(name: &str) -> std::ffi::OsString {
+    match std::env::var_os("PG_BIN") {
+        Some(dir) => Path::new(&dir).join(name).into_os_string(),
+        None => name.into(),
+    }
+}
+
+/// `psql` for a URL (a password goes in `PGPASSWORD`).
+fn psql_for_url(url: &str) -> Command {
     let (url, password) = split_password(url);
     let mut cmd = tool("psql");
-    cmd.args(["--no-psqlrc", "--quiet", "--single-transaction", "--set=ON_ERROR_STOP=1", "--file=-"])
-        .arg(format!("--dbname={url}"))
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::piped());
+    cmd.arg(format!("--dbname={url}"));
     if let Some(p) = password {
         cmd.env("PGPASSWORD", p);
     }
+    cmd
+}
+
+/// Runs `script` through `base` (a `psql` command) in one transaction, stopping at the
+/// first error.
+fn psql(base: &Command, script: &[u8]) -> Result<(), BackupError> {
+    let mut cmd = Command::new(base.get_program());
+    cmd.args(base.get_args());
+    for (k, v) in base.get_envs() {
+        if let Some(v) = v {
+            cmd.env(k, v);
+        }
+    }
+    if let Some(dir) = base.get_current_dir() {
+        cmd.current_dir(dir);
+    }
+    cmd.args(["--no-psqlrc", "--quiet", "--single-transaction", "--set=ON_ERROR_STOP=1", "--file=-"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| BackupError::Tool { tool: "psql", message: e.to_string() })?;
     let mut stdin =
         child.stdin.take().ok_or_else(|| BackupError::Tool { tool: "psql", message: "no stdin".into() })?;
+    let script = script.to_vec();
     let writer = std::thread::spawn(move || stdin.write_all(&script));
     let done =
         child.wait_with_output().map_err(|e| BackupError::Tool { tool: "psql", message: e.to_string() })?;
@@ -380,6 +455,52 @@ fn replace_database(url: &str, dump: &Path) -> Result<(), BackupError> {
     }
 }
 
+fn needs_superuser(spec: &Spec<'_>) -> BackupError {
+    BackupError::Invalid(format!(
+        "the database's audit log is protected from {0} itself, so only PostgreSQL's superuser can replace it: \
+         run the restore as root (sudo {0} restore …)",
+        spec.app
+    ))
+}
+
+/// Whether the database is protected: the role the app logs in as doesn't have the rights
+/// of the `public` schema's owner (by default the database's owner, `pg_database_owner`).
+fn is_protected(url: &str) -> Result<bool, BackupError> {
+    let mut cmd = psql_for_url(url);
+    cmd.args([
+        "--no-psqlrc",
+        "--tuples-only",
+        "--no-align",
+        "--command=SELECT NOT pg_has_role(current_user, nspowner, 'USAGE') FROM pg_namespace WHERE nspname = 'public'",
+    ]);
+    let out = cmd.output().map_err(|e| BackupError::Tool { tool: "psql", message: e.to_string() })?;
+    if !out.status.success() {
+        return Err(BackupError::Tool {
+            tool: "psql",
+            message: String::from_utf8_lossy(&out.stderr).trim().to_owned(),
+        });
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).trim() == "t")
+}
+
+/// Gives `path` (and everything under it) to the owner of `data_dir`, so files a restore
+/// run as root creates stay usable by the app's user.
+fn give_to_data_owner(data_dir: &Path, path: &Path) -> Result<(), BackupError> {
+    use std::os::unix::fs::MetadataExt as _;
+    let owner = fs::metadata(data_dir).map_err(io(data_dir))?;
+    let (uid, gid) = (owner.uid(), owner.gid());
+    let mine = fs::symlink_metadata(path).map_err(io(path))?;
+    if mine.uid() != uid || mine.gid() != gid {
+        std::os::unix::fs::lchown(path, Some(uid), Some(gid)).map_err(io(path))?;
+    }
+    if mine.is_dir() {
+        for entry in fs::read_dir(path).map_err(io(path))?.filter_map(Result::ok) {
+            give_to_data_owner(data_dir, &entry.path())?;
+        }
+    }
+    Ok(())
+}
+
 /// Restores a verified backup (the app must be stopped). The current database is dumped
 /// and the replaced files moved to `<data_dir>/pre-restore-<time>/`, which is returned.
 ///
@@ -389,6 +510,10 @@ pub fn restore(spec: &Spec<'_>, backup: &Path) -> Result<PathBuf, BackupError> {
     private_dir(spec.data_dir)?;
     let _lock = lock(spec.data_dir, spec.app)?;
     verify(spec, backup)?;
+    let protected = is_protected(spec.database_url)?;
+    if protected && spec.protection.is_none() {
+        return Err(needs_superuser(spec));
+    }
     let base = format!("pre-restore-{}", stamp(unix_now()));
     let aside = (1..=999)
         .map(|n| spec.data_dir.join(if n == 1 { base.clone() } else { format!("{base}-{n:03}") }))
@@ -404,7 +529,7 @@ pub fn restore(spec: &Spec<'_>, backup: &Path) -> Result<PathBuf, BackupError> {
         let _ = fs::remove_file(staged(file));
         copy_private(&backup.join(file), &staged(file))?;
     }
-    if let Err(e) = replace_database(spec.database_url, &backup.join(DUMP)) {
+    if let Err(e) = replace_database(spec, &backup.join(DUMP), protected) {
         for file in spec.files {
             let _ = fs::remove_file(staged(file));
         }
@@ -426,6 +551,10 @@ pub fn restore(spec: &Spec<'_>, backup: &Path) -> Result<PathBuf, BackupError> {
     if spec.files.iter().all(|f| aside.join(f).is_file()) {
         write_manifest(spec, &aside)?;
     }
+    for file in spec.files {
+        give_to_data_owner(spec.data_dir, &spec.data_dir.join(file))?;
+    }
+    give_to_data_owner(spec.data_dir, &aside)?;
     Ok(aside)
 }
 

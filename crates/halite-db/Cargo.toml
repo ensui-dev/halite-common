@@ -36,3 +36,7 @@ required-features = ["testing"]
 [[test]]
 name = "sqlite_import"
 required-features = ["testing", "sqlite-import"]
+
+[[test]]
+name = "protected"
+required-features = ["testing"]

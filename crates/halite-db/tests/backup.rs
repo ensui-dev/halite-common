@@ -33,6 +33,7 @@ async fn a_backup_restores_the_database_and_files_and_keeps_what_it_replaced() {
         database_url: &url,
         data_dir: &data,
         files: &["secret.key", "ca/ca.key"],
+        protection: None,
     };
     let into = dir.path().join("backups");
     let first = backup::create(&spec, &into, 2).unwrap();
