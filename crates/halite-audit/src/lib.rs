@@ -61,7 +61,15 @@ pub struct Event<'a> {
 
 /// The table and its append-only triggers. Apps put exactly this in one of their
 /// migrations (sqlx embeds migrations per app); a test in each app checks it.
-pub const SCHEMA: &str = include_str!("schema.sql");
+pub const SCHEMA: &str = concat!(include_str!("table.sql"), include_str!("guard.sql"));
+
+/// The append-only guard alone: the trigger function and its triggers. A protected
+/// database's owner recreates them from this (compiled in, so trusted) after a restore,
+/// instead of keeping whatever a restored dump defined (see `halite_db::roles`).
+pub const GUARD: &str = include_str!("guard.sql");
+
+/// The guard's function, as `halite_db::roles::Roles::protected_functions` names it.
+pub const GUARD_FUNCTION: &str = "audit_log_append_only()";
 
 fn unix_now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())

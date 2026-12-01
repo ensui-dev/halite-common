@@ -28,6 +28,10 @@ pub struct Roles<'a> {
     /// Functions owned by the owner (e.g. the audit log's trigger function), with their
     /// argument list: `audit_log_append_only()`.
     pub protected_functions: &'a [&'a str],
+    /// The app's own SQL (compiled in, so trusted) defining the protected functions and the
+    /// triggers on the protected tables (e.g. `halite_audit::GUARD`). [`Roles::protect_sql`]
+    /// recreates them from it, whatever a restored dump defined.
+    pub guard_sql: &'a str,
 }
 
 /// `name` as an SQL identifier, quoted.
@@ -78,23 +82,55 @@ impl Roles<'_> {
         sql
     }
 
-    /// Idempotent SQL run inside the app's database after its migrations: the protected
-    /// tables and functions go to the owner, and the app keeps reading and inserting.
+    /// Idempotent SQL run by the superuser inside the app's database after its migrations
+    /// (and after a restore loaded a dump as the app). The protected tables must be plain
+    /// tables; every rule and trigger on them and the protected functions are dropped and
+    /// recreated from [`Self::guard_sql`] (a dump could define a rule acting with the owner's
+    /// rights, or a `SECURITY DEFINER` function); then they all go to the owner, the app keeps
+    /// reading and inserting, and nobody else may call the functions.
     #[must_use]
     pub fn protect_sql(&self) -> String {
         let (app, owner) = (ident(self.app), ident(self.owner));
+        let tables = self.protected_tables.iter().map(|t| literal(t)).collect::<Vec<_>>().join(", ");
         let mut sql = String::new();
-        // Qualified: after a restored dump, pg_dump has emptied the search_path.
+        // Qualified, and pg_catalog first: after a restored dump, the search_path is empty
+        // and the schema holds whatever the dump created.
+        let _ = writeln!(sql, "SET search_path = pg_catalog, public;");
+        let _ = writeln!(
+            sql,
+            "DO $$ BEGIN IF EXISTS (SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = 'public' AND c.relname IN ({tables}) AND c.relkind <> 'r') \
+             THEN RAISE EXCEPTION 'a protected table is not a plain table'; END IF; END $$;"
+        );
+        let _ = writeln!(
+            sql,
+            "SELECT pg_catalog.format('DROP RULE %I ON public.%I', rulename, tablename) FROM pg_catalog.pg_rules \
+             WHERE schemaname = 'public' AND tablename IN ({tables})\\gexec"
+        );
+        let _ = writeln!(
+            sql,
+            "SELECT pg_catalog.format('DROP TRIGGER %I ON public.%I', t.tgname, c.relname) FROM pg_catalog.pg_trigger t \
+             JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = 'public' AND c.relname IN ({tables}) AND NOT t.tgisinternal\\gexec"
+        );
+        for function in self.protected_functions {
+            let _ = writeln!(sql, "DROP FUNCTION IF EXISTS public.{function} CASCADE;");
+        }
+        let _ = writeln!(sql, "SET search_path = public, pg_catalog;");
+        let _ = writeln!(sql, "{}", self.guard_sql.trim_end());
+        let _ = writeln!(sql, "SET search_path = pg_catalog, public;");
         for table in self.protected_tables {
             let t = format!("public.{}", ident(table));
             let _ = writeln!(sql, "ALTER TABLE {t} OWNER TO {owner};");
-            let _ = writeln!(sql, "REVOKE ALL ON {t} FROM {app};");
+            let _ = writeln!(sql, "REVOKE ALL ON {t} FROM PUBLIC, {app};");
             let _ = writeln!(sql, "GRANT SELECT, INSERT ON {t} TO {app};");
         }
         // pg_dump, run as the app, reads the protected tables' identity sequences.
         let _ = writeln!(sql, "GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO {app};");
         for function in self.protected_functions {
             let _ = writeln!(sql, "ALTER FUNCTION public.{function} OWNER TO {owner};");
+            // Triggers fire without EXECUTE; nobody needs to call it.
+            let _ = writeln!(sql, "REVOKE ALL ON FUNCTION public.{function} FROM PUBLIC, {app};");
         }
         sql
     }

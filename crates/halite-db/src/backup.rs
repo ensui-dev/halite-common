@@ -58,8 +58,9 @@ pub struct Protection<'a> {
     pub roles: crate::roles::Roles<'a>,
     /// How to run `psql` as a superuser.
     pub admin: Admin<'a>,
-    /// SQL run as the app at the end of the restore's transaction (e.g. the audit entry
-    /// recording it: a restore run as root can't connect as the app afterwards).
+    /// SQL run as the app once the restored database is protected, before it's swapped in
+    /// (e.g. the audit entry recording the restore: a restore run as root can't connect as
+    /// the app afterwards).
     pub finally: Option<&'a str>,
 }
 
@@ -460,13 +461,17 @@ fn replace_protected(
             .as_bytes(),
             true,
         )?;
-        let mut script = sql.to_vec();
-        script.extend_from_slice(
-            format!("\nSET search_path = public;\n{}\n", p.finally.unwrap_or("")).as_bytes(),
-        );
-        psql(&as_app, &script, true)?;
-        // Only ownership and grants as the superuser: nothing here runs code the dump made.
-        psql(&admin(&restoring), r.protect_sql().as_bytes(), true)
+        psql(&as_app, sql, true)?;
+        // As the superuser: the guard rebuilt from the app's own SQL, ownership and grants;
+        // nothing the dump defined is run.
+        psql(&admin(&restoring), r.protect_sql().as_bytes(), true)?;
+        // The restore's own record, as the app, once the guard is the trusted one.
+        match p.finally {
+            Some(finally) => {
+                psql(&as_app, format!("SET search_path = public;\n{finally}\n").as_bytes(), true)
+            }
+            None => Ok(()),
+        }
     };
     if let Err(e) = build() {
         let _ = psql(
