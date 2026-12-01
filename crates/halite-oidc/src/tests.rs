@@ -294,3 +294,90 @@ async fn settings_are_checked_and_logout_urls_built() {
         "https://id.example.net/logout?id_token_hint=eyJ.a.b&post_logout_redirect_uri=https%3A%2F%2Fci.example.net%2F&client_id=halite-cicd"
     );
 }
+
+// ---------- access tokens for an API (RFC 9068) ----------
+
+const API: &str = "https://ci.example.net";
+
+fn access_claims() -> Value {
+    let now = now();
+    json!({
+        "iss": ISSUER, "aud": API, "sub": "42", "client_id": "halite-app", "iat": now, "exp": now + 600,
+        "jti": "abc", "scope": "openid profile", "preferred_username": "mario-f", "roles": ["deployer"],
+        "amr": ["pwd", "otp", "mfa"],
+    })
+}
+
+fn access_token(key: &Key, claims: &Value) -> String {
+    key.sign(&json!({ "alg": "ES256", "typ": "at+jwt", "kid": key.kid }), claims)
+}
+
+#[tokio::test]
+async fn an_api_accepts_its_access_tokens() {
+    let key = Key::new("k1");
+    let c = client(&key);
+    let at = c.verify_access_token(&access_token(&key, &access_claims()), API).await.unwrap();
+    assert_eq!(
+        (at.subject.as_str(), at.login.as_deref(), at.client_id.as_str(), at.jti.as_str()),
+        ("42", Some("mario-f"), "halite-app", "abc")
+    );
+    assert_eq!(at.roles, vec!["deployer".to_owned()]);
+    assert!(at.used_second_factor());
+    let mut listed = access_claims();
+    listed["aud"] = json!(["https://other.example.net", API]);
+    assert!(c.verify_access_token(&access_token(&key, &listed), API).await.is_ok(), "aud as a list");
+}
+
+#[tokio::test]
+async fn bad_access_tokens_are_refused() {
+    let key = Key::new("k1");
+    let c = client(&key);
+    let refused = |r: Result<AccessToken, Error>| match r {
+        Err(Error::AccessToken(why)) => why,
+        other => panic!("expected a refusal, got {other:?}"),
+    };
+    let with = |k: &str, v: Value| {
+        let mut claims = access_claims();
+        claims[k] = v;
+        claims
+    };
+    let id_token = key.token(&access_claims());
+    assert!(refused(c.verify_access_token(&id_token, API).await).contains("typ"), "an ID token");
+    for (claims, why) in [
+        (with("aud", json!("https://other.example.net")), "another API"),
+        (with("iss", json!("https://evil.example")), "someone else"),
+        (with("exp", json!(now() - 3600)), "expired"),
+        (with("iat", json!(now() + 3600)), "future"),
+        (with("sub", json!("")), "subject"),
+        (with("client_id", Value::Null), "client_id"),
+    ] {
+        assert!(
+            refused(c.verify_access_token(&access_token(&key, &claims), API).await).contains(why),
+            "{why}"
+        );
+    }
+    let other = Key::new("k1");
+    assert!(
+        refused(c.verify_access_token(&access_token(&other, &access_claims()), API).await)
+            .contains("signature"),
+        "same kid, other key"
+    );
+    let mut tampered = access_token(&key, &access_claims());
+    tampered.insert(tampered.rfind('.').unwrap() - 1, 'A');
+    assert!(c.verify_access_token(&tampered, API).await.is_err());
+    assert!(c.verify_access_token("not-a-jwt", API).await.is_err());
+    let unknown = Key::new("k2");
+    assert!(
+        refused(c.verify_access_token(&access_token(&unknown, &access_claims()), API).await)
+            .contains("unknown key")
+    );
+}
+
+#[tokio::test]
+async fn a_rotated_key_is_fetched_for_access_tokens_too() {
+    let (old, new) = (Key::new("k1"), Key::new("k2"));
+    let c = client(&old);
+    assert!(c.verify_access_token(&access_token(&old, &access_claims()), API).await.is_ok());
+    *c.http.jwks.lock().unwrap() = json!({ "keys": [old.jwk(), new.jwk()] });
+    assert!(c.verify_access_token(&access_token(&new, &access_claims()), API).await.is_ok());
+}
