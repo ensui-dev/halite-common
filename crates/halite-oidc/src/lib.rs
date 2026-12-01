@@ -105,6 +105,9 @@ pub struct AccessToken {
     pub jti: String,
     /// When it expires (Unix seconds).
     pub expires_at: u64,
+    /// When the person signed in at the provider (`auth_time`, Unix seconds), so an API
+    /// can ask for a recent sign-in before a sensitive change.
+    pub auth_time: Option<u64>,
 }
 
 impl AccessToken {
@@ -473,6 +476,7 @@ impl<H: Http> Client<H> {
             amr: string_list(claims.get("amr")),
             jti: s("jti").filter(|v| !v.is_empty()).ok_or(bad("no jti"))?.to_owned(),
             expires_at,
+            auth_time: n("auth_time"),
         })
     }
 

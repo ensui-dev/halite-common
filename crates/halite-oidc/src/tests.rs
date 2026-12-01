@@ -304,7 +304,7 @@ fn access_claims() -> Value {
     json!({
         "iss": ISSUER, "aud": API, "sub": "42", "client_id": "halite-app", "iat": now, "exp": now + 600,
         "jti": "abc", "scope": "openid profile", "preferred_username": "mario-f", "roles": ["deployer"],
-        "amr": ["pwd", "otp", "mfa"],
+        "amr": ["pwd", "otp", "mfa"], "auth_time": now - 30,
     })
 }
 
@@ -323,6 +323,7 @@ async fn an_api_accepts_its_access_tokens() {
     );
     assert_eq!(at.roles, vec!["deployer".to_owned()]);
     assert!(at.used_second_factor());
+    assert!(at.auth_time.is_some_and(|t| t + 30 >= now() - 1));
     let mut listed = access_claims();
     listed["aud"] = json!(["https://other.example.net", API]);
     assert!(c.verify_access_token(&access_token(&key, &listed), API).await.is_ok(), "aud as a list");
