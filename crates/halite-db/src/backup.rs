@@ -58,6 +58,9 @@ pub struct Protection<'a> {
     pub roles: crate::roles::Roles<'a>,
     /// How to run `psql` as a superuser.
     pub admin: Admin<'a>,
+    /// SQL run as the app at the end of the restore's transaction (e.g. the audit entry
+    /// recording it: a restore run as root can't connect as the app afterwards).
+    pub finally: Option<&'a str>,
 }
 
 /// How to run `psql` as a PostgreSQL superuser.
@@ -387,7 +390,10 @@ fn replace_database(spec: &Spec<'_>, dump: &Path, protected: bool) -> Result<(),
     )
     .into_bytes();
     script.extend_from_slice(&out.stdout);
-    script.extend_from_slice(format!("\nRESET ROLE;\n{}", p.roles.protect_sql()).as_bytes());
+    let finally = p.finally.unwrap_or("");
+    script.extend_from_slice(
+        format!("\nSET search_path = public;\n{finally}\nRESET ROLE;\n{}", p.roles.protect_sql()).as_bytes(),
+    );
     let cmd = match p.admin {
         Admin::Peer => {
             let mut c = Command::new("runuser");

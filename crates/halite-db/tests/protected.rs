@@ -112,11 +112,18 @@ async fn the_audit_log_is_out_of_the_apps_reach_also_after_a_restore() {
     let refused = backup::restore(&spec, &made).unwrap_err();
     assert!(refused.to_string().contains("run the restore as root"), "{refused}");
 
-    spec.protection = Some(Protection { roles, admin: Admin::Url(&admin_url) });
+    spec.protection = Some(Protection {
+        roles,
+        admin: Admin::Url(&admin_url),
+        finally: Some("INSERT INTO audit_log (what) VALUES ('restored');"),
+    });
     backup::restore(&spec, &made).unwrap();
     let app = sqlx::PgPool::connect(&app_url).await.unwrap();
     let names: Vec<(String,)> = sqlx::query_as("SELECT name FROM things").fetch_all(&app).await.unwrap();
     assert_eq!(names, [("a".to_owned(),)], "the state from the backup");
+    let (last,): (String,) =
+        sqlx::query_as("SELECT what FROM audit_log ORDER BY id DESC LIMIT 1").fetch_one(&app).await.unwrap();
+    assert_eq!(last, "restored", "the restore recorded itself in the same transaction");
     assert_eq!(
         psql(&admin_url, "SELECT tableowner FROM pg_tables WHERE tablename = 'things'"),
         app_role,
