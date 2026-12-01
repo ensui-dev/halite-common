@@ -20,6 +20,8 @@ async fn a_backup_restores_the_database_and_files_and_keeps_what_it_replaced() {
     let data = dir.path().join("data");
     std::fs::create_dir_all(&data).unwrap();
     std::fs::write(data.join("secret.key"), b"key one").unwrap();
+    std::fs::create_dir_all(data.join("ca")).unwrap();
+    std::fs::write(data.join("ca/ca.key"), b"ca one").unwrap();
     sqlx::raw_sql("CREATE TABLE things (name TEXT PRIMARY KEY); INSERT INTO things VALUES ('a'), ('b');")
         .execute(&db.pool)
         .await
@@ -30,7 +32,7 @@ async fn a_backup_restores_the_database_and_files_and_keeps_what_it_replaced() {
         version: "1.0.0",
         database_url: &url,
         data_dir: &data,
-        files: &["secret.key"],
+        files: &["secret.key", "ca/ca.key"],
     };
     let into = dir.path().join("backups");
     let first = backup::create(&spec, &into, 2).unwrap();
@@ -42,6 +44,7 @@ async fn a_backup_restores_the_database_and_files_and_keeps_what_it_replaced() {
         .await
         .unwrap();
     std::fs::write(data.join("secret.key"), b"key two").unwrap();
+    std::fs::write(data.join("ca/ca.key"), b"ca two").unwrap();
 
     {
         let _running = halite_db::lock::lock(&data, "halite-x").unwrap();
@@ -56,6 +59,8 @@ async fn a_backup_restores_the_database_and_files_and_keeps_what_it_replaced() {
     );
     assert_eq!(std::fs::read(data.join("secret.key")).unwrap(), b"key one");
     assert_eq!(std::fs::read(aside.join("secret.key")).unwrap(), b"key two");
+    assert_eq!(std::fs::read(data.join("ca/ca.key")).unwrap(), b"ca one", "files in subdirectories too");
+    assert_eq!(std::fs::read(aside.join("ca/ca.key")).unwrap(), b"ca two");
     assert!(aside.join("database.dump").is_file(), "the replaced database was dumped first");
 
     // Damage is caught, and old SQLite backups are named for what they are.

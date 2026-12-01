@@ -44,7 +44,7 @@ pub struct Spec<'a> {
     pub database_url: &'a str,
     /// The data directory holding `files` and the lock.
     pub data_dir: &'a Path,
-    /// Files in `data_dir` to copy (e.g. `secret.key`).
+    /// Files in `data_dir` to copy (e.g. `secret.key`, `ca/ca.key`).
     pub files: &'a [&'a str],
 }
 
@@ -122,6 +122,9 @@ fn private_dir(path: &Path) -> Result<(), BackupError> {
 }
 
 fn copy_private(from: &Path, to: &Path) -> Result<(), BackupError> {
+    if let Some(parent) = to.parent() {
+        private_dir(parent)?;
+    }
     let bytes = fs::read(from).map_err(io(from))?;
     let mut f = OpenOptions::new().write(true).create_new(true).mode(0o600).open(to).map_err(io(to))?;
     f.write_all(&bytes).map_err(io(to))?;
@@ -401,7 +404,11 @@ pub fn restore(spec: &Spec<'_>, backup: &Path) -> Result<PathBuf, BackupError> {
     for file in spec.files {
         let path = spec.data_dir.join(file);
         if path.exists() {
-            fs::rename(&path, aside.join(file)).map_err(io(&path))?;
+            let to = aside.join(file);
+            if let Some(parent) = to.parent() {
+                private_dir(parent)?;
+            }
+            fs::rename(&path, &to).map_err(io(&path))?;
         }
         fs::rename(staged(file), &path).map_err(io(&path))?;
     }
