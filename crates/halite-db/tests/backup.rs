@@ -1,0 +1,73 @@
+//! Backups and restore against a real PostgreSQL.
+
+use halite_db::backup::{self, Spec};
+use halite_db::testing::TestDb;
+
+async fn rows(db: &TestDb) -> Vec<String> {
+    sqlx::query_as::<_, (String,)>("SELECT name FROM things ORDER BY name")
+        .fetch_all(&db.pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|(n,)| n)
+        .collect()
+}
+
+#[tokio::test]
+async fn a_backup_restores_the_database_and_files_and_keeps_what_it_replaced() {
+    let db = TestDb::new().await;
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("secret.key"), b"key one").unwrap();
+    sqlx::raw_sql("CREATE TABLE things (name TEXT PRIMARY KEY); INSERT INTO things VALUES ('a'), ('b');")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    let url = db.url();
+    let spec = Spec {
+        app: "halite-x",
+        version: "1.0.0",
+        database_url: &url,
+        data_dir: &data,
+        files: &["secret.key"],
+    };
+    let into = dir.path().join("backups");
+    let first = backup::create(&spec, &into, 2).unwrap();
+    backup::verify(&spec, &first).unwrap();
+
+    // Changes after the backup, including a table a newer migration would add.
+    sqlx::raw_sql("INSERT INTO things VALUES ('c'); CREATE TABLE added_later (x BIGINT);")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    std::fs::write(data.join("secret.key"), b"key two").unwrap();
+
+    {
+        let _running = halite_db::lock::lock(&data, "halite-x").unwrap();
+        let err = backup::restore(&spec, &first).unwrap_err();
+        assert!(err.to_string().contains("halite-x is running"), "{err}");
+    }
+    let aside = backup::restore(&spec, &first).unwrap();
+    assert_eq!(rows(&db).await, ["a", "b"]);
+    assert!(
+        sqlx::query("SELECT 1 FROM added_later").execute(&db.pool).await.is_err(),
+        "later tables are gone"
+    );
+    assert_eq!(std::fs::read(data.join("secret.key")).unwrap(), b"key one");
+    assert_eq!(std::fs::read(aside.join("secret.key")).unwrap(), b"key two");
+    assert!(aside.join("database.dump").is_file(), "the replaced database was dumped first");
+
+    // Damage is caught, and old SQLite backups are named for what they are.
+    backup::create(&spec, &into, 2).unwrap();
+    backup::create(&spec, &into, 2).unwrap();
+    assert_eq!(backup::list(&into).unwrap().len(), 2, "older backups beyond keep are deleted");
+    assert!(!first.exists());
+    let third = backup::list(&into).unwrap().pop().unwrap();
+    std::fs::write(third.join("secret.key"), b"tampered").unwrap();
+    assert!(backup::verify(&spec, &third).unwrap_err().to_string().contains("checksum"));
+    let old = dir.path().join("old");
+    std::fs::create_dir_all(&old).unwrap();
+    std::fs::write(old.join("MANIFEST"), "halite-x-backup 1\n").unwrap();
+    assert!(backup::verify(&spec, &old).unwrap_err().to_string().contains("migrate-from-sqlite"));
+}

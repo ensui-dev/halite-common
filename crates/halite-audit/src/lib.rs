@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use sqlx::SqlitePool;
+use sqlx::PgPool;
 use tracing::error;
 
 /// How an action ended.
@@ -106,10 +106,10 @@ fn fold_denied(key: String, now: Instant) -> Option<u64> {
 
 /// Records an event (errors are logged, not returned). Repeated refusals are folded (see
 /// the module documentation).
-pub async fn record(pool: &SqlitePool, e: Event<'_>) {
+pub async fn record(pool: &PgPool, e: Event<'_>) {
     let mut folded_note = None;
     if e.outcome == Outcome::Denied {
-        let db = pool.connect_options().get_filename().display().to_string();
+        let db = pool.connect_options().get_database().unwrap_or("").to_owned();
         let key = format!(
             "{db}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}",
             e.action,
@@ -129,7 +129,7 @@ pub async fn record(pool: &SqlitePool, e: Event<'_>) {
         (d, None) => d.map(str::to_owned),
     };
     let cut = |s: &str, n: usize| s.chars().take(n).collect::<String>();
-    let result = sqlx::query("INSERT INTO audit_log (at, actor, action, target, outcome, address, detail) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    let result = sqlx::query("INSERT INTO audit_log (at, actor, action, target, outcome, address, detail) VALUES ($1, $2, $3, $4, $5, $6, $7)")
         .bind(i64::try_from(unix_now()).unwrap_or(i64::MAX))
         .bind(cut(e.actor, 100))
         .bind(e.action)
@@ -177,8 +177,8 @@ pub struct Entry {
 ///
 /// # Errors
 /// The database error.
-pub async fn recent(pool: &SqlitePool, limit: i64) -> Result<Vec<Entry>, sqlx::Error> {
-    sqlx::query_as::<_, Entry>("SELECT id, at, actor, action, target, outcome, address, detail FROM audit_log ORDER BY id DESC LIMIT ?")
+pub async fn recent(pool: &PgPool, limit: i64) -> Result<Vec<Entry>, sqlx::Error> {
+    sqlx::query_as::<_, Entry>("SELECT id, at, actor, action, target, outcome, address, detail FROM audit_log ORDER BY id DESC LIMIT $1")
         .bind(limit)
         .fetch_all(pool)
         .await
@@ -201,7 +201,7 @@ pub struct Filter {
 ///
 /// # Errors
 /// The database error.
-pub async fn search(pool: &SqlitePool, filter: &Filter, limit: i64) -> Result<Vec<Entry>, sqlx::Error> {
+pub async fn search(pool: &PgPool, filter: &Filter, limit: i64) -> Result<Vec<Entry>, sqlx::Error> {
     // A prefix match with LIKE's wildcards escaped, so `%` or `_` match only themselves.
     let prefix = filter
         .action
@@ -209,8 +209,8 @@ pub async fn search(pool: &SqlitePool, filter: &Filter, limit: i64) -> Result<Ve
         .map(|a| format!("{}%", a.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")));
     sqlx::query_as::<_, Entry>(
         "SELECT id, at, actor, action, target, outcome, address, detail FROM audit_log \
-         WHERE (?1 IS NULL OR actor = ?1) AND (?2 IS NULL OR action LIKE ?2 ESCAPE '\\') AND (?3 IS NULL OR outcome = ?3) \
-         AND (?4 IS NULL OR id < ?4) ORDER BY id DESC LIMIT ?5",
+         WHERE ($1::text IS NULL OR actor = $1) AND ($2::text IS NULL OR action LIKE $2 ESCAPE '\\') AND ($3::text IS NULL OR outcome = $3) \
+         AND ($4::bigint IS NULL OR id < $4) ORDER BY id DESC LIMIT $5",
     )
     .bind(&filter.actor)
     .bind(prefix)
@@ -225,14 +225,10 @@ pub async fn search(pool: &SqlitePool, filter: &Filter, limit: i64) -> Result<Ve
 mod tests {
     use super::*;
 
-    async fn test_pool(dir: &tempfile::TempDir) -> SqlitePool {
-        let options = sqlx::sqlite::SqliteConnectOptions::new()
-            .filename(dir.path().join("test.db"))
-            .create_if_missing(true);
-        let pool =
-            sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect_with(options).await.unwrap();
-        sqlx::raw_sql(SCHEMA).execute(&pool).await.unwrap();
-        pool
+    async fn test_db() -> halite_db::testing::TestDb {
+        let db = halite_db::testing::TestDb::new().await;
+        sqlx::raw_sql(SCHEMA).execute(&db.pool).await.unwrap();
+        db
     }
 
     #[test]
@@ -253,11 +249,11 @@ mod tests {
 
     #[tokio::test]
     async fn a_flood_of_refusals_adds_one_entry_per_minute() {
-        let dir = tempfile::tempdir().unwrap();
-        let pool = test_pool(&dir).await;
+        let db = test_db().await;
+        let pool = &db.pool;
         for _ in 0..50 {
             record(
-                &pool,
+                pool,
                 Event {
                     actor: "webhook",
                     action: "webhook.registry",
@@ -270,7 +266,7 @@ mod tests {
             .await;
         }
         record(
-            &pool,
+            pool,
             Event {
                 actor: "webhook",
                 action: "webhook.registry",
@@ -282,7 +278,7 @@ mod tests {
         )
         .await;
         record(
-            &pool,
+            pool,
             Event {
                 actor: "webhook",
                 action: "webhook.registry",
@@ -293,16 +289,16 @@ mod tests {
             },
         )
         .await;
-        let all = recent(&pool, 100).await.unwrap();
+        let all = recent(pool, 100).await.unwrap();
         assert_eq!(all.len(), 3, "one per address for the refusals, and the success");
     }
 
     #[tokio::test]
     async fn events_are_recorded_and_cannot_be_changed_or_deleted() {
-        let dir = tempfile::tempdir().unwrap();
-        let pool = test_pool(&dir).await;
+        let db = test_db().await;
+        let pool = &db.pool;
         record(
-            &pool,
+            pool,
             Event {
                 actor: "mario-f",
                 action: "signin.password",
@@ -313,7 +309,7 @@ mod tests {
             },
         )
         .await;
-        let all = recent(&pool, 10).await.unwrap();
+        let all = recent(pool, 10).await.unwrap();
         assert_eq!(all.len(), 1);
         assert_eq!(
             (all[0].actor.as_str(), all[0].action.as_str(), all[0].outcome.as_str()),
@@ -324,11 +320,12 @@ mod tests {
             "UPDATE audit_log SET outcome = 'ok'",
             "DELETE FROM audit_log",
             "UPDATE audit_log SET actor = 'someone-else' WHERE id = 1",
+            "TRUNCATE audit_log",
         ] {
-            let err = sqlx::query(sql).execute(&pool).await.unwrap_err();
+            let err = sqlx::query(sql).execute(pool).await.unwrap_err();
             assert!(err.to_string().contains("append-only"), "{sql}: {err}");
         }
-        assert_eq!(recent(&pool, 10).await.unwrap(), all);
+        assert_eq!(recent(pool, 10).await.unwrap(), all);
     }
 
     #[test]
