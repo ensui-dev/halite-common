@@ -8,6 +8,9 @@
 //! let who = client.finish(&pending, &state, &code).await?;   // verified identity
 //! ```
 //!
+//! An API (resource server) also checks the JWT access tokens Halite ID issues for it
+//! (RFC 9068) with [`Client::verify_access_token`], offline against the same cached keys.
+//!
 //! Every answer from the provider is treated as untrusted: discovery must name exactly the
 //! configured issuer, endpoints must be HTTPS (plain HTTP only on localhost), and the ID
 //! token must carry a valid ES256 signature from a published key, our client ID as
@@ -74,12 +77,45 @@ pub enum Error {
     /// The ID token isn't acceptable.
     #[error("the sign-in provider's ID token isn't acceptable: {0}")]
     IdToken(&'static str),
+    /// An access token presented to this API isn't acceptable.
+    #[error("the access token isn't acceptable: {0}")]
+    AccessToken(&'static str),
     /// The answer doesn't belong to the sign-in we started (state mismatch).
     #[error("this sign-in answer doesn't match the sign-in that was started")]
     State,
     /// The sign-in took too long.
     #[error("the sign-in took too long; start again")]
     Expired,
+}
+
+/// A verified JWT access token for this API (RFC 9068).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccessToken {
+    /// The provider's stable ID for the person (`sub`).
+    pub subject: String,
+    /// Their login (`preferred_username`), if the app asked for the `profile` scope.
+    pub login: Option<String>,
+    /// The app the token was issued to (`client_id`), e.g. `halite-app`.
+    pub client_id: String,
+    /// Their roles in this API (`roles`; empty if the API declares none).
+    pub roles: Vec<String>,
+    /// How they signed in (`amr`).
+    pub amr: Vec<String>,
+    /// The token's unique ID (`jti`).
+    pub jti: String,
+    /// When it expires (Unix seconds).
+    pub expires_at: u64,
+    /// When the person signed in at the provider (`auth_time`, Unix seconds), so an API
+    /// can ask for a recent sign-in before a sensitive change.
+    pub auth_time: Option<u64>,
+}
+
+impl AccessToken {
+    /// Whether the sign-in used a second factor (`amr` contains `mfa`).
+    #[must_use]
+    pub fn used_second_factor(&self) -> bool {
+        self.amr.iter().any(|m| m == "mfa")
+    }
 }
 
 /// A sign-in in progress: keep it (for example in a sealed, short-lived cookie) between
@@ -377,26 +413,81 @@ impl<H: Http> Client<H> {
         self.verify_id_token(id_token, &pending.nonce, p).await
     }
 
-    async fn verify_id_token(&self, token: &str, nonce: &str, mut p: Provider) -> Result<Identity, Error> {
+    /// The public point of the key `kid`, refetching the keys once in a while when it's
+    /// unknown (the provider may have rotated its keys).
+    async fn key(&self, kid: &str, mut p: Provider) -> Result<Option<Vec<u8>>, Error> {
+        if !p.keys.iter().any(|(k, _)| k == kid) && p.refetched.is_none_or(|t| t.elapsed() >= REFETCH_AFTER) {
+            p.keys = self.fetch_keys(&p.jwks_uri).await?;
+            p.refetched = Some(Instant::now());
+            *self.provider.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(p.clone());
+        }
+        Ok(p.keys.into_iter().find(|(k, _)| k == kid).map(|(_, pt)| pt))
+    }
+
+    /// Checks a JWT access token presented to this API (RFC 9068 §4): `typ` `at+jwt`, an
+    /// ES256 signature from a published key, the configured issuer, `resource` (this API's
+    /// identifier, e.g. its public URL) as audience, an unexpired time and a subject.
+    /// Only the provider's keys are fetched; the token itself never leaves this process.
+    ///
+    /// # Errors
+    /// [`Error::AccessToken`] saying what's wrong, or a provider or network error while
+    /// fetching the keys.
+    pub async fn verify_access_token(&self, token: &str, resource: &str) -> Result<AccessToken, Error> {
+        let bad = Error::AccessToken;
+        let jws = Jws::parse(token).ok_or(bad("malformed"))?;
+        // An ID token (typ JWT) mustn't pass as an access token.
+        let typ = jws.header.get("typ").and_then(Value::as_str).map(str::to_ascii_lowercase);
+        if !matches!(typ.as_deref(), Some("at+jwt" | "application/at+jwt")) {
+            return Err(bad("not an access token (typ isn't at+jwt)"));
+        }
+        if jws.alg() != Some("ES256") {
+            return Err(bad("not signed with ES256"));
+        }
+        let kid = jws.kid().ok_or(bad("no key ID"))?.to_owned();
+        let p = self.provider().await?;
+        let point = self.key(&kid, p).await?.ok_or(bad("signed with an unknown key"))?;
+        let claims = jws.verify_es256(&point).ok_or(bad("the signature doesn't verify"))?;
+        let s = |k: &str| claims.get(k).and_then(Value::as_str);
+        let n = |k: &str| claims.get(k).and_then(Value::as_u64);
+        if s("iss") != Some(self.config.issuer.as_str()) {
+            return Err(bad("issued by someone else"));
+        }
+        let aud_ok = match claims.get("aud") {
+            Some(Value::String(a)) => a == resource,
+            Some(Value::Array(a)) => a.iter().any(|x| x.as_str() == Some(resource)),
+            _ => false,
+        };
+        if !aud_ok {
+            return Err(bad("meant for another API"));
+        }
+        let now = now();
+        let expires_at = n("exp").ok_or(bad("no expiry"))?;
+        if expires_at.saturating_add(LEEWAY) < now {
+            return Err(bad("expired"));
+        }
+        if n("iat").is_none_or(|iat| iat > now + LEEWAY) {
+            return Err(bad("issued in the future"));
+        }
+        Ok(AccessToken {
+            subject: s("sub").filter(|v| !v.is_empty()).ok_or(bad("no subject"))?.to_owned(),
+            login: s("preferred_username").map(str::to_owned),
+            client_id: s("client_id").filter(|v| !v.is_empty()).ok_or(bad("no client_id"))?.to_owned(),
+            roles: string_list(claims.get("roles")),
+            amr: string_list(claims.get("amr")),
+            jti: s("jti").filter(|v| !v.is_empty()).ok_or(bad("no jti"))?.to_owned(),
+            expires_at,
+            auth_time: n("auth_time"),
+        })
+    }
+
+    async fn verify_id_token(&self, token: &str, nonce: &str, p: Provider) -> Result<Identity, Error> {
         let jws = Jws::parse(token).ok_or(Error::IdToken("malformed"))?;
         if jws.alg() != Some("ES256") {
             return Err(Error::IdToken("not signed with ES256"));
         }
         let kid = jws.kid().ok_or(Error::IdToken("no key ID"))?.to_owned();
-        if !p.keys.iter().any(|(k, _)| *k == kid) && p.refetched.is_none_or(|t| t.elapsed() >= REFETCH_AFTER)
-        {
-            // A key we don't know yet: the provider may have rotated keys.
-            p.keys = self.fetch_keys(&p.jwks_uri).await?;
-            p.refetched = Some(Instant::now());
-            *self.provider.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(p.clone());
-        }
-        let point = p
-            .keys
-            .iter()
-            .find(|(k, _)| *k == kid)
-            .map(|(_, pt)| pt)
-            .ok_or(Error::IdToken("signed with an unknown key"))?;
-        let claims = jws.verify_es256(point).ok_or(Error::IdToken("the signature doesn't verify"))?;
+        let point = self.key(&kid, p).await?.ok_or(Error::IdToken("signed with an unknown key"))?;
+        let claims = jws.verify_es256(&point).ok_or(Error::IdToken("the signature doesn't verify"))?;
         let s = |k: &str| claims.get(k).and_then(Value::as_str);
         let n = |k: &str| claims.get(k).and_then(Value::as_u64);
         if s("iss") != Some(self.config.issuer.as_str()) {
@@ -414,7 +505,7 @@ impl<H: Http> Client<H> {
             return Err(Error::IdToken("meant for another app"));
         }
         let now = now();
-        if n("exp").is_none_or(|exp| exp + LEEWAY < now) {
+        if n("exp").is_none_or(|exp| exp.saturating_add(LEEWAY) < now) {
             return Err(Error::IdToken("expired"));
         }
         if n("iat").is_none_or(|iat| iat > now + LEEWAY) {

@@ -24,7 +24,10 @@ pub mod web;
 use assets::{HL_FILL, HL_NAV, HTMX, HTMX_PRELOAD, HTMX_SSE, STYLESHEET};
 
 /// htmx's configuration (read from a meta tag, so no inline script is needed).
-pub const HTMX_CONFIG: &str = r#"{"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0,"includeIndicatorStyles":false,"defaultSwapStyle":"innerHTML","scrollIntoViewOnBoost":false}"#;
+/// `responseHandling` swaps error answers too: the apps answer a refused form with a page
+/// saying why (400, 403, 409…), and htmx 2's default drops 4xx/5xx bodies, which made
+/// such clicks look ignored. 204 still swaps nothing.
+pub const HTMX_CONFIG: &str = r#"{"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0,"includeIndicatorStyles":false,"defaultSwapStyle":"innerHTML","scrollIntoViewOnBoost":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true}]}"#;
 
 /// A QR code of `text` as inline SVG (dark modules on a white quiet zone), for pairing
 /// authenticator apps. Empty if the text is too long for a QR code.
@@ -315,6 +318,14 @@ pub fn ago(unix: Option<i64>, now: i64) -> Markup {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn htmx_swaps_error_answers() {
+        // Refused forms answer 4xx with a page saying why; htmx must show it.
+        assert!(super::HTMX_CONFIG.contains(r#"{"code":"[45]..","swap":true,"error":true}"#));
+        assert!(super::HTMX_CONFIG.contains(r#"{"code":"204","swap":false}"#));
+    }
+
     use super::*;
 
     fn shell<'a>(nav: &'a [NavItem<'a>], admin: &'a [NavItem<'a>]) -> Shell<'a> {
