@@ -459,7 +459,7 @@ impl<H: Http> Client<H> {
         }
         let now = now();
         let expires_at = n("exp").ok_or(bad("no expiry"))?;
-        if expires_at + LEEWAY < now {
+        if expires_at.saturating_add(LEEWAY) < now {
             return Err(bad("expired"));
         }
         if n("iat").is_none_or(|iat| iat > now + LEEWAY) {
@@ -501,7 +501,7 @@ impl<H: Http> Client<H> {
             return Err(Error::IdToken("meant for another app"));
         }
         let now = now();
-        if n("exp").is_none_or(|exp| exp + LEEWAY < now) {
+        if n("exp").is_none_or(|exp| exp.saturating_add(LEEWAY) < now) {
             return Err(Error::IdToken("expired"));
         }
         if n("iat").is_none_or(|iat| iat > now + LEEWAY) {

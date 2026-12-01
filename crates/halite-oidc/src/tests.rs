@@ -349,6 +349,7 @@ async fn bad_access_tokens_are_refused() {
         (with("exp", json!(now() - 3600)), "expired"),
         (with("iat", json!(now() + 3600)), "future"),
         (with("sub", json!("")), "subject"),
+        (with("jti", Value::Null), "jti"),
         (with("client_id", Value::Null), "client_id"),
     ] {
         assert!(
@@ -366,6 +367,8 @@ async fn bad_access_tokens_are_refused() {
     tampered.insert(tampered.rfind('.').unwrap() - 1, 'A');
     assert!(c.verify_access_token(&tampered, API).await.is_err());
     assert!(c.verify_access_token("not-a-jwt", API).await.is_err());
+    let far = with("exp", json!(u64::MAX));
+    assert!(c.verify_access_token(&access_token(&key, &far), API).await.is_ok(), "no overflow on a huge exp");
     let unknown = Key::new("k2");
     assert!(
         refused(c.verify_access_token(&access_token(&unknown, &access_claims()), API).await)
