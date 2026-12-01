@@ -558,7 +558,12 @@ pub fn restore(spec: &Spec<'_>, backup: &Path) -> Result<PathBuf, BackupError> {
         write_manifest(spec, &aside)?;
     }
     for file in spec.files {
-        give_to_data_owner(spec.data_dir, &spec.data_dir.join(file))?;
+        // The file and the directories leading to it (e.g. ca/, created on a new server).
+        let mut path = spec.data_dir.to_path_buf();
+        for part in Path::new(file).components() {
+            path.push(part);
+            give_to_data_owner(spec.data_dir, &path)?;
+        }
     }
     give_to_data_owner(spec.data_dir, &aside)?;
     Ok(aside)
