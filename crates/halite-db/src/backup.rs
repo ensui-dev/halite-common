@@ -195,18 +195,18 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// How the PostgreSQL programs reach the database.
-#[derive(Debug, Clone, Copy)]
-enum Conn<'a> {
+/// How the PostgreSQL programs reach a database.
+#[derive(Debug, Clone)]
+enum Conn {
     /// A URL (the app's, or a superuser's in tests); a password goes in `PGPASSWORD`.
-    Url(&'a str),
-    /// As the `postgres` superuser over the local socket (`runuser`, run as root), to this
-    /// database.
-    Peer(&'a str),
+    Url(String),
+    /// Over the local socket as this system user, whose role peer authentication picks
+    /// (`runuser`, run as root): `postgres` for the superuser, the app's user for the app.
+    Peer { user: String, database: String },
 }
 
-impl Conn<'_> {
-    fn command(self, name: &str) -> Command {
+impl Conn {
+    fn command(&self, name: &str) -> Command {
         match self {
             Conn::Url(url) => {
                 let (url, password) = split_password(url);
@@ -217,9 +217,9 @@ impl Conn<'_> {
                 }
                 cmd
             }
-            Conn::Peer(database) => {
+            Conn::Peer { user, database } => {
                 let mut cmd = Command::new("runuser");
-                cmd.args(["-u", "postgres", "--"]).arg(pg_bin_path(name)).arg(format!("--dbname={database}"));
+                cmd.args(["-u", user, "--"]).arg(pg_bin_path(name)).arg(format!("--dbname={database}"));
                 cmd.current_dir("/");
                 cmd
             }
@@ -227,9 +227,24 @@ impl Conn<'_> {
     }
 }
 
+/// `url` naming another database.
+fn url_with_database(url: &str, database: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else { return url.to_owned() };
+    let slash = rest.find(['/', '?']);
+    match slash {
+        Some(i) if rest[i..].starts_with('/') => {
+            let after = &rest[i + 1..];
+            let query = after.find('?').map_or("", |q| &after[q..]);
+            format!("{scheme}://{}/{database}{query}", &rest[..i])
+        }
+        Some(i) => format!("{scheme}://{}/{database}{}", &rest[..i], &rest[i..]),
+        None => format!("{scheme}://{rest}/{database}"),
+    }
+}
+
 /// `pg_dump` of the database into `to` (0600). The output comes through a pipe, so the
 /// program needn't be able to write where the file goes.
-fn dump(conn: Conn<'_>, to: &Path) -> Result<(), BackupError> {
+fn dump(conn: &Conn, to: &Path) -> Result<(), BackupError> {
     let out = conn
         .command("pg_dump")
         .args(["--format=custom", "--no-owner", "--no-privileges"])
@@ -284,7 +299,7 @@ pub fn create(spec: &Spec<'_>, into: &Path, keep: usize) -> Result<PathBuf, Back
     };
     let partial = into.join(format!(".{name}.partial"));
     private_dir(&partial)?;
-    dump(Conn::Url(spec.database_url), &partial.join(DUMP))?;
+    dump(&Conn::Url(spec.database_url.to_owned()), &partial.join(DUMP))?;
     for file in spec.files {
         copy_private(&spec.data_dir.join(file), &partial.join(file))?;
     }
@@ -381,10 +396,8 @@ pub fn verify(spec: &Spec<'_>, backup: &Path) -> Result<(), BackupError> {
     Ok(())
 }
 
-/// Replaces everything in the database's `public` schema with the dump, in one
-/// transaction: the schema is dropped and recreated first, so tables that newer migrations
-/// added don't survive next to the restored ones.
-fn replace_database(spec: &Spec<'_>, conn: Conn<'_>, dump: &Path) -> Result<(), BackupError> {
+/// The dump as SQL (`pg_restore --no-owner --no-privileges`).
+fn dump_sql(dump: &Path) -> Result<Vec<u8>, BackupError> {
     let out = tool("pg_restore")
         .args(["--no-owner", "--no-privileges", "--file=-"])
         .arg(dump)
@@ -396,25 +409,80 @@ fn replace_database(spec: &Spec<'_>, conn: Conn<'_>, dump: &Path) -> Result<(), 
             message: String::from_utf8_lossy(&out.stderr).trim().to_owned(),
         });
     }
-    let Some(p) = spec.protection else {
-        let mut script = b"DROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n".to_vec();
-        script.extend_from_slice(&out.stdout);
-        return psql(&conn.command("psql"), &script);
+    Ok(out.stdout)
+}
+
+/// An unprotected database: everything in its `public` schema is replaced by the dump in
+/// one transaction, as the app (the schema is dropped and recreated first, so tables that
+/// newer migrations added don't survive next to the restored ones).
+fn replace_database(conn: &Conn, sql: &[u8]) -> Result<(), BackupError> {
+    let mut script = b"DROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n".to_vec();
+    script.extend_from_slice(sql);
+    psql(conn, &script, true)
+}
+
+/// A protected database. The dump comes from a directory the app writes, so its SQL is
+/// never run with more rights than the app's: it's loaded into a new database over a
+/// connection that logs in as the app, the superuser only creates that database, protects
+/// it, and swaps it in by renaming (the app stopped). A failure before the swap leaves the
+/// live database as it was; after it, the previous one is kept under the returned name.
+fn replace_protected(
+    spec: &Spec<'_>,
+    p: &Protection<'_>,
+    sql: &[u8],
+    when: &str,
+) -> Result<String, BackupError> {
+    use crate::roles::ident;
+    let r = p.roles;
+    let restoring = format!("{}_restoring", r.database);
+    let kept = format!("{}_pre_restore_{}", r.database, when.to_lowercase());
+    let admin = |database: &str| match p.admin {
+        Admin::Peer => Conn::Peer { user: "postgres".into(), database: database.into() },
+        Admin::Url(url) => Conn::Url(url_with_database(url, database)),
     };
-    // As the superuser: a fresh schema owned by the owner, the dump's objects created as
-    // the app (so it owns its tables again), then the protected objects back to the owner.
-    let (app, owner) = (crate::roles::ident(p.roles.app), crate::roles::ident(p.roles.owner));
-    let mut script = format!(
-        "DROP SCHEMA public CASCADE;\nCREATE SCHEMA public AUTHORIZATION {owner};\n\
-         GRANT USAGE, CREATE ON SCHEMA public TO {app};\nSET ROLE {app};\n"
-    )
-    .into_bytes();
-    script.extend_from_slice(&out.stdout);
-    let finally = p.finally.unwrap_or("");
-    script.extend_from_slice(
-        format!("\nSET search_path = public;\n{finally}\nRESET ROLE;\n{}", p.roles.protect_sql()).as_bytes(),
-    );
-    psql(&conn.command("psql"), &script)
+    let as_app = match p.admin {
+        Admin::Peer => Conn::Peer { user: r.app.into(), database: restoring.clone() },
+        Admin::Url(_) => Conn::Url(url_with_database(spec.database_url, &restoring)),
+    };
+    let (app, owner, db, rest) = (ident(r.app), ident(r.owner), ident(r.database), ident(&restoring));
+    let build = || -> Result<(), BackupError> {
+        psql(
+            &admin("postgres"),
+            format!("DROP DATABASE IF EXISTS {rest} WITH (FORCE);\n").as_bytes(),
+            false,
+        )?;
+        psql(&admin("postgres"), format!("CREATE DATABASE {rest} OWNER {owner};\n").as_bytes(), false)?;
+        psql(
+            &admin(&restoring),
+            format!(
+                "ALTER SCHEMA public OWNER TO {owner};\nGRANT USAGE, CREATE ON SCHEMA public TO {app};\n"
+            )
+            .as_bytes(),
+            true,
+        )?;
+        let mut script = sql.to_vec();
+        script.extend_from_slice(
+            format!("\nSET search_path = public;\n{}\n", p.finally.unwrap_or("")).as_bytes(),
+        );
+        psql(&as_app, &script, true)?;
+        // Only ownership and grants as the superuser: nothing here runs code the dump made.
+        psql(&admin(&restoring), r.protect_sql().as_bytes(), true)
+    };
+    if let Err(e) = build() {
+        let _ = psql(
+            &admin("postgres"),
+            format!("DROP DATABASE IF EXISTS {rest} WITH (FORCE);\n").as_bytes(),
+            false,
+        );
+        return Err(e);
+    }
+    psql(
+        &admin("postgres"),
+        format!("ALTER DATABASE {db} RENAME TO {};\nALTER DATABASE {rest} RENAME TO {db};\n", ident(&kept))
+            .as_bytes(),
+        true,
+    )?;
+    Ok(kept)
 }
 
 fn pg_bin_path(name: &str) -> std::ffi::OsString {
@@ -424,9 +492,10 @@ fn pg_bin_path(name: &str) -> std::ffi::OsString {
     }
 }
 
-/// Runs `script` through `base` (a `psql` command) in one transaction, stopping at the
-/// first error.
-fn psql(base: &Command, script: &[u8]) -> Result<(), BackupError> {
+/// Runs `script` with `psql` over `conn`, stopping at the first error (in one transaction
+/// when `single`; `CREATE DATABASE` and `DROP DATABASE` can't be in one).
+fn psql(conn: &Conn, script: &[u8], single: bool) -> Result<(), BackupError> {
+    let base = conn.command("psql");
     let mut cmd = Command::new(base.get_program());
     cmd.args(base.get_args());
     for (k, v) in base.get_envs() {
@@ -437,8 +506,11 @@ fn psql(base: &Command, script: &[u8]) -> Result<(), BackupError> {
     if let Some(dir) = base.get_current_dir() {
         cmd.current_dir(dir);
     }
-    cmd.args(["--no-psqlrc", "--quiet", "--single-transaction", "--set=ON_ERROR_STOP=1", "--file=-"])
-        .stdin(std::process::Stdio::piped())
+    cmd.args(["--no-psqlrc", "--quiet", "--set=ON_ERROR_STOP=1", "--file=-"]);
+    if single {
+        cmd.arg("--single-transaction");
+    }
+    cmd.stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| BackupError::Tool { tool: "psql", message: e.to_string() })?;
@@ -470,7 +542,7 @@ fn needs_superuser(spec: &Spec<'_>) -> BackupError {
 /// Whether the database is protected: the role the app logs in as doesn't have the rights
 /// of the `public` schema's owner (by default the database's owner, `pg_database_owner`).
 fn is_protected(url: &str) -> Result<bool, BackupError> {
-    let mut cmd = Conn::Url(url).command("psql");
+    let mut cmd = Conn::Url(url.to_owned()).command("psql");
     cmd.args([
         "--no-psqlrc",
         "--tuples-only",
@@ -485,6 +557,24 @@ fn is_protected(url: &str) -> Result<bool, BackupError> {
         });
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim() == "t")
+}
+
+/// Refuses `rel` (a path under `data_dir`) when the data directory or any part of the path
+/// that exists is a symlink: the directory belongs to the app, and a restore may run as root.
+fn refuse_symlinks(data_dir: &Path, rel: &Path) -> Result<(), BackupError> {
+    let mut path = data_dir.to_path_buf();
+    let check = |p: &Path| match fs::symlink_metadata(p) {
+        Ok(m) if m.file_type().is_symlink() => {
+            Err(BackupError::Invalid(format!("{} is a symlink: refusing to restore through it", p.display())))
+        }
+        _ => Ok(()),
+    };
+    check(&path)?;
+    for part in rel.components() {
+        path.push(part);
+        check(&path)?;
+    }
+    Ok(())
 }
 
 /// Gives `path` (and everything under it) to the owner of `data_dir`, so files a restore
@@ -505,44 +595,72 @@ fn give_to_data_owner(data_dir: &Path, path: &Path) -> Result<(), BackupError> {
     Ok(())
 }
 
+/// What a restore did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Restored {
+    /// Where the replaced database (a dump) and files were put: a backup itself.
+    pub aside: PathBuf,
+    /// A protected database replaced by renaming: the previous one's new name.
+    pub kept_database: Option<String>,
+}
+
 /// Restores a verified backup (the app must be stopped). The current database is dumped
-/// and the replaced files moved to `<data_dir>/pre-restore-<time>/`, which is returned.
+/// and the replaced files moved to `<data_dir>/pre-restore-<time>/`.
 ///
 /// # Errors
 /// [`BackupError`] if the app is running, the backup doesn't verify, or a step fails.
-pub fn restore(spec: &Spec<'_>, backup: &Path) -> Result<PathBuf, BackupError> {
+pub fn restore(spec: &Spec<'_>, backup: &Path) -> Result<Restored, BackupError> {
     private_dir(spec.data_dir)?;
     let _lock = lock(spec.data_dir, spec.app)?;
     verify(spec, backup)?;
-    // With protection, everything goes through the superuser (and the database is laid out
-    // protected); without, through the app's own URL, which a protected database refuses.
-    let conn = match spec.protection {
-        Some(Protection { admin: Admin::Peer, roles, .. }) => Conn::Peer(roles.database),
-        Some(Protection { admin: Admin::Url(url), .. }) => Conn::Url(url),
-        None if is_protected(spec.database_url)? => return Err(needs_superuser(spec)),
-        None => Conn::Url(spec.database_url),
-    };
-    let base = format!("pre-restore-{}", stamp(unix_now()));
+    if spec.protection.is_none() && is_protected(spec.database_url)? {
+        return Err(needs_superuser(spec));
+    }
+    let when = stamp(unix_now());
+    let base = format!("pre-restore-{when}");
     let aside = (1..=999)
         .map(|n| spec.data_dir.join(if n == 1 { base.clone() } else { format!("{base}-{n:03}") }))
         .find(|p| !p.exists())
         .unwrap_or_else(|| spec.data_dir.join(&base));
+    let staged = |file: &str| format!("{file}.restoring");
+    for file in spec.files {
+        refuse_symlinks(spec.data_dir, Path::new(file))?;
+        refuse_symlinks(spec.data_dir, Path::new(&staged(file)))?;
+    }
+    refuse_symlinks(spec.data_dir, aside.strip_prefix(spec.data_dir).unwrap_or(&aside))?;
     private_dir(&aside)?;
-    dump(conn, &aside.join(DUMP))?;
+    let live = match spec.protection {
+        Some(Protection { admin: Admin::Peer, roles, .. }) => {
+            Conn::Peer { user: "postgres".into(), database: roles.database.into() }
+        }
+        Some(Protection { admin: Admin::Url(url), roles, .. }) => {
+            Conn::Url(url_with_database(url, roles.database))
+        }
+        None => Conn::Url(spec.database_url.to_owned()),
+    };
+    dump(&live, &aside.join(DUMP))?;
     // The backup's files are staged next to the current ones first, so that once the
     // database is replaced only renames remain; if the database step fails, the staged
     // copies are removed and nothing has changed.
-    let staged = |file: &str| spec.data_dir.join(format!("{file}.restoring"));
     for file in spec.files {
-        let _ = fs::remove_file(staged(file));
-        copy_private(&backup.join(file), &staged(file))?;
+        let path = spec.data_dir.join(staged(file));
+        let _ = fs::remove_file(&path);
+        copy_private(&backup.join(file), &path)?;
     }
-    if let Err(e) = replace_database(spec, conn, &backup.join(DUMP)) {
-        for file in spec.files {
-            let _ = fs::remove_file(staged(file));
+    let sql = dump_sql(&backup.join(DUMP));
+    let replaced = sql.and_then(|sql| match &spec.protection {
+        Some(p) => replace_protected(spec, p, &sql, &when).map(Some),
+        None => replace_database(&live, &sql).map(|()| None),
+    });
+    let kept_database = match replaced {
+        Ok(kept) => kept,
+        Err(e) => {
+            for file in spec.files {
+                let _ = fs::remove_file(spec.data_dir.join(staged(file)));
+            }
+            return Err(e);
         }
-        return Err(e);
-    }
+    };
     for file in spec.files {
         let path = spec.data_dir.join(file);
         if path.exists() {
@@ -552,7 +670,7 @@ pub fn restore(spec: &Spec<'_>, backup: &Path) -> Result<PathBuf, BackupError> {
             }
             fs::rename(&path, &to).map_err(io(&path))?;
         }
-        fs::rename(staged(file), &path).map_err(io(&path))?;
+        fs::rename(spec.data_dir.join(staged(file)), &path).map_err(io(&path))?;
     }
     // What was replaced is a backup itself, so going back is the same command (it isn't
     // one when some file didn't exist before, e.g. on a new server).
@@ -568,7 +686,7 @@ pub fn restore(spec: &Spec<'_>, backup: &Path) -> Result<PathBuf, BackupError> {
         }
     }
     give_to_data_owner(spec.data_dir, &aside)?;
-    Ok(aside)
+    Ok(Restored { aside, kept_database })
 }
 
 #[cfg(test)]
@@ -580,6 +698,20 @@ mod tests {
         assert_eq!(stamp(0), "19700101T000000Z");
         assert_eq!(stamp(1_764_547_200), "20251201T000000Z");
         assert_eq!(stamp(951_782_400), "20000229T000000Z");
+    }
+
+    #[test]
+    fn urls_can_name_another_database() {
+        assert_eq!(
+            url_with_database("postgres:///halite_id?host=/run/postgresql", "x"),
+            "postgres:///x?host=/run/postgresql"
+        );
+        assert_eq!(
+            url_with_database("postgres://u:p@h:5432/a?sslmode=require", "b"),
+            "postgres://u:p@h:5432/b?sslmode=require"
+        );
+        assert_eq!(url_with_database("postgres://h", "b"), "postgres://h/b");
+        assert_eq!(url_with_database("postgres://h?x=1", "b"), "postgres://h/b?x=1");
     }
 
     #[test]

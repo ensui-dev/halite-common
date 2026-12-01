@@ -39,8 +39,20 @@ pub enum LockError {
 pub fn lock(data_dir: &Path, app: &str) -> Result<DataLock, LockError> {
     let path = data_dir.join(format!("{app}.lock"));
     let io = |e: std::io::Error| LockError::Io { path: path.clone(), message: e.to_string() };
-    let file =
-        OpenOptions::new().create(true).truncate(false).write(true).mode(0o600).open(&path).map_err(io)?;
+    // Never through a symlink: a restore run as root opens this file in a directory the app
+    // owns, and then gives it to the app.
+    let nofollow = i32::try_from(rustix::fs::OFlags::NOFOLLOW.bits()).unwrap_or(0);
+    let file = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .mode(0o600)
+        .custom_flags(nofollow)
+        .open(&path)
+        .map_err(io)?;
+    if !file.metadata().map_err(|e| LockError::Io { path: path.clone(), message: e.to_string() })?.is_file() {
+        return Err(LockError::Io { path, message: "not a regular file".into() });
+    }
     // Created by root (a restore run with sudo), it must still be the app's to open.
     {
         use std::os::unix::fs::MetadataExt as _;
@@ -69,5 +81,15 @@ mod tests {
         assert!(err.to_string().contains("halite-x is running"), "{err}");
         drop(held);
         assert!(lock(dir.path(), "halite-x").is_ok());
+    }
+
+    #[test]
+    fn a_symlinked_lock_file_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("elsewhere");
+        std::fs::write(&target, b"x").unwrap();
+        std::os::unix::fs::symlink(&target, dir.path().join("halite-x.lock")).unwrap();
+        assert!(lock(dir.path(), "halite-x").is_err());
+        assert_eq!(std::fs::read(&target).unwrap(), b"x");
     }
 }

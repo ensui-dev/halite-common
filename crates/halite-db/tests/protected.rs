@@ -112,12 +112,30 @@ async fn the_audit_log_is_out_of_the_apps_reach_also_after_a_restore() {
     let refused = backup::restore(&spec, &made).unwrap_err();
     assert!(refused.to_string().contains("run the restore as root"), "{refused}");
 
+    // SQL from the backup runs as the app, never as the superuser: a planted dump saying
+    // RESET ROLE gains nothing, the restore fails and the live database is left alone.
+    let evil = format!("RESET ROLE; RESET SESSION AUTHORIZATION; ALTER ROLE {app_role} SUPERUSER;");
+    spec.protection = Some(Protection { roles, admin: Admin::Url(&admin_url), finally: Some(&evil) });
+    assert!(backup::restore(&spec, &made).is_err(), "a planted escalation must fail");
+    assert_eq!(psql(&admin_url, &format!("SELECT rolsuper FROM pg_roles WHERE rolname = '{app_role}'")), "f");
+    assert_eq!(
+        psql(&admin_url, "SELECT count(*) FROM things WHERE name = 'later'"),
+        "1",
+        "the live database untouched"
+    );
+
     spec.protection = Some(Protection {
         roles,
         admin: Admin::Url(&admin_url),
         finally: Some("INSERT INTO audit_log (what) VALUES ('restored');"),
     });
-    backup::restore(&spec, &made).unwrap();
+    let restored = backup::restore(&spec, &made).unwrap();
+    let kept = restored.kept_database.expect("the previous database is kept");
+    assert_eq!(
+        psql(&admin_url, &format!("SELECT count(*) FROM pg_database WHERE datname = '{kept}'")),
+        "1",
+        "the previous database is kept under its new name"
+    );
     let app = sqlx::PgPool::connect(&app_url).await.unwrap();
     let names: Vec<(String,)> = sqlx::query_as("SELECT name FROM things").fetch_all(&app).await.unwrap();
     assert_eq!(names, [("a".to_owned(),)], "the state from the backup");
@@ -132,6 +150,8 @@ async fn the_audit_log_is_out_of_the_apps_reach_also_after_a_restore() {
     app_cannot_touch_the_log(&app).await;
     app.close().await;
 
+    let postgres_url = admin_url.replace(&format!("/{database}?"), "/postgres?");
+    let _ = psql(&postgres_url, &format!("DROP DATABASE IF EXISTS {kept} WITH (FORCE)"));
     let _ = psql(&admin_url, &format!("DROP OWNED BY {app_role}, {owner_role} CASCADE"));
     drop(db);
     let _ = Command::new("psql")

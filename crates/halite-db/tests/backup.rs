@@ -52,7 +52,7 @@ async fn a_backup_restores_the_database_and_files_and_keeps_what_it_replaced() {
         let err = backup::restore(&spec, &first).unwrap_err();
         assert!(err.to_string().contains("halite-x is running"), "{err}");
     }
-    let aside = backup::restore(&spec, &first).unwrap();
+    let aside = backup::restore(&spec, &first).unwrap().aside;
     assert_eq!(rows(&db).await, ["a", "b"]);
     assert!(
         sqlx::query("SELECT 1 FROM added_later").execute(&db.pool).await.is_err(),
@@ -80,4 +80,31 @@ async fn a_backup_restores_the_database_and_files_and_keeps_what_it_replaced() {
     std::fs::create_dir_all(&old).unwrap();
     std::fs::write(old.join("MANIFEST"), "halite-x-backup 1\n").unwrap();
     assert!(backup::verify(&spec, &old).unwrap_err().to_string().contains("migrate-from-sqlite"));
+}
+
+#[tokio::test]
+async fn a_restore_never_follows_symlinks_in_the_data_directory() {
+    let db = TestDb::new().await;
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    std::fs::create_dir_all(data.join("ca")).unwrap();
+    std::fs::write(data.join("ca/ca.key"), b"ca").unwrap();
+    let url = db.url();
+    let spec = Spec {
+        app: "halite-x",
+        version: "1",
+        database_url: &url,
+        data_dir: &data,
+        files: &["ca/ca.key"],
+        protection: None,
+    };
+    let made = backup::create(&spec, &dir.path().join("b"), 3).unwrap();
+    // The app (owning the directory) swaps ca/ for a link to somewhere else.
+    let elsewhere = dir.path().join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::remove_dir_all(data.join("ca")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, data.join("ca")).unwrap();
+    let err = backup::restore(&spec, &made).unwrap_err();
+    assert!(err.to_string().contains("is a symlink"), "{err}");
+    assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0, "nothing written through the link");
 }
