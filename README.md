@@ -1,6 +1,6 @@
 # halite-common
 
-Shared Rust crates for the Halite suite (Halite CI/CD, ID, Projects, Watch, Forge, Docs): the pieces every Halite app uses, so they look, behave and report health the same way.
+Shared Rust crates for the Halite suite (Halite Deploy, ID, Projects, Watch, Forge, Docs): the pieces every Halite app uses, so they look, behave and report health the same way.
 
 | Crate | Holds |
 |---|---|

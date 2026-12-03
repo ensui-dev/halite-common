@@ -11,7 +11,7 @@ use super::*;
 use crate::http::Answer;
 
 const ISSUER: &str = "https://id.example.net";
-const CLIENT: &str = "halite-cicd";
+const CLIENT: &str = "halite-deploy";
 
 struct Key {
     kid: String,
@@ -132,7 +132,7 @@ async fn a_sign_in_round_trip_gives_a_verified_identity() {
     let c = client(&key);
     let (url, pending) = c.begin().await.unwrap();
     assert!(
-        url.starts_with("https://id.example.net/authorize?response_type=code&client_id=halite-cicd&"),
+        url.starts_with("https://id.example.net/authorize?response_type=code&client_id=halite-deploy&"),
         "{url}"
     );
     assert_eq!(
@@ -162,7 +162,7 @@ async fn a_sign_in_round_trip_gives_a_verified_identity() {
     // RFC 6749 §2.3.1: "hcs_s3cret/+" is form-encoded before Basic encoding.
     assert_eq!(
         auth.as_deref(),
-        Some(format!("Basic {}", base64_standard(b"halite-cicd:hcs_s3cret%2F%2B")).as_str())
+        Some(format!("Basic {}", base64_standard(b"halite-deploy:hcs_s3cret%2F%2B")).as_str())
     );
     assert!(
         body.contains("code=hac_code%2F1") && body.contains(&format!("code_verifier={}", pending.verifier)),
@@ -291,7 +291,7 @@ async fn settings_are_checked_and_logout_urls_built() {
     let url = c.logout_url("eyJ.a.b", "https://ci.example.net/").await.unwrap().unwrap();
     assert_eq!(
         url,
-        "https://id.example.net/logout?id_token_hint=eyJ.a.b&post_logout_redirect_uri=https%3A%2F%2Fci.example.net%2F&client_id=halite-cicd"
+        "https://id.example.net/logout?id_token_hint=eyJ.a.b&post_logout_redirect_uri=https%3A%2F%2Fci.example.net%2F&client_id=halite-deploy"
     );
 }
 

@@ -155,10 +155,10 @@ mod tests {
 
     #[test]
     fn otpauth_uri_is_escaped() {
-        let uri = otpauth_uri("Halite CI/CD", "mario-f", b"foobar");
+        let uri = otpauth_uri("Acme R/D", "mario-f", b"foobar");
         assert_eq!(
             uri,
-            "otpauth://totp/Halite%20CI%2FCD:mario-f?secret=MZXW6YTBOI&issuer=Halite%20CI%2FCD&algorithm=SHA1&digits=6&period=30"
+            "otpauth://totp/Acme%20R%2FD:mario-f?secret=MZXW6YTBOI&issuer=Acme%20R%2FD&algorithm=SHA1&digits=6&period=30"
         );
     }
 }

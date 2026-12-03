@@ -1,6 +1,6 @@
 # Vendored front-end files
 
-Embedded in the halite-cicd binary and served from the dashboard's own origin (no CDN).
+Embedded in the halite-deploy binary and served from the dashboard's own origin (no CDN).
 Each file was taken from its npm package after checking the package's published
 integrity hash, then extracted unchanged.
 

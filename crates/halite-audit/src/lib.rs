@@ -11,7 +11,7 @@
 //! Successful and failed events are always recorded.
 
 //!
-//! Shared by the Halite apps (moved here from Halite CI/CD for Halite ID). Each app keeps
+//! Shared by the Halite apps (moved here from Halite Deploy, then called Halite CI/CD, for Halite ID). Each app keeps
 //! the table in its own migrations; [`SCHEMA`] is the definition they must match.
 
 use std::collections::HashMap;
