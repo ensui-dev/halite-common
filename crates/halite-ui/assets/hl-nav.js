@@ -1,4 +1,4 @@
-// Halite CI/CD: the side navigation strip.
+// Halite suite: the side navigation strip.
 //
 // - Desktop: the strip is expanded (icons and labels) or collapsed (icons only); the
 //   choice is kept in localStorage and applied here, in <head>, before the page paints,

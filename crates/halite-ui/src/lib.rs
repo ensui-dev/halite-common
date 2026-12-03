@@ -1,5 +1,5 @@
 //! Shared web interface for Halite apps (Maud + htmx): the page frames, components,
-//! streamed page holes and the embedded static files. Moved here from Halite CI/CD for
+//! streamed page holes and the embedded static files. Moved here from Halite Deploy (then Halite CI/CD) for
 //! Halite ID; each app supplies its name, navigation and signed-in user as data.
 //!
 //! - Every page links the hashed stylesheet; signed-in pages also load htmx and its

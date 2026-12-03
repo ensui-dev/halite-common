@@ -17,11 +17,11 @@ use std::fmt::Write as _;
 /// The roles and protected objects of one app's database.
 #[derive(Debug, Clone, Copy)]
 pub struct Roles<'a> {
-    /// The database (`halite_cicd`).
+    /// The database (`halite_deploy`).
     pub database: &'a str,
-    /// The role the app logs in as (`halite-cicd`).
+    /// The role the app logs in as (`halite-deploy`).
     pub app: &'a str,
-    /// The role owning the database, schema and protected objects (`halite_cicd_owner`).
+    /// The role owning the database, schema and protected objects (`halite_deploy_owner`).
     pub owner: &'a str,
     /// Tables only the owner may change (`audit_log`); the app may read and insert.
     pub protected_tables: &'a [&'a str],
@@ -46,7 +46,7 @@ pub fn literal(text: &str) -> String {
     format!("'{}'", text.replace('\'', "''"))
 }
 
-/// The owner role's conventional name for an app role: `halite-cicd` → `halite_cicd_owner`.
+/// The owner role's conventional name for an app role: `halite-deploy` → `halite_deploy_owner`.
 #[must_use]
 pub fn owner_for(app: &str) -> String {
     format!("{}_owner", app.replace('-', "_"))
@@ -172,9 +172,9 @@ mod tests {
 
     #[test]
     fn names_are_quoted() {
-        assert_eq!(ident("halite-cicd"), "\"halite-cicd\"");
+        assert_eq!(ident("halite-deploy"), "\"halite-deploy\"");
         assert_eq!(ident("a\"b"), "\"a\"\"b\"");
         assert_eq!(literal("it's"), "'it''s'");
-        assert_eq!(owner_for("halite-cicd"), "halite_cicd_owner");
+        assert_eq!(owner_for("halite-deploy"), "halite_deploy_owner");
     }
 }

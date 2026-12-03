@@ -7,7 +7,7 @@
 //! - [`token`]: random secrets stored only as hashes, constant-time comparison;
 //! - [`limit`]: lockout with exponential backoff after repeated failures.
 //!
-//! Moved here from halite-cicd for Halite ID (its story E1-S1); both apps use it.
+//! Moved here from halite-deploy (then halite-cicd) for Halite ID (its story E1-S1); both apps use it.
 
 pub mod limit;
 pub mod password;
