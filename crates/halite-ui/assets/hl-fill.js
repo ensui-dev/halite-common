@@ -1,4 +1,4 @@
-// Halite Deploy: fills streamed page holes (see src/stream.rs).
+// Halite suite: fills streamed page holes (see src/stream.rs).
 //
 // A page is sent with placeholders (<div id="X" class="hole">skeleton</div>); each slow
 // part follows later in the same response as

@@ -1,4 +1,4 @@
-/* Halite Deploy base styles. Design tokens first; dark mode follows the system unless the
+/* Halite suite base styles. Design tokens first; dark mode follows the system unless the
    page sets data-theme. Moves to halite-ui's shared stylesheet in E4-S1. */
 :root {
   --bg: #f3f4f7;
