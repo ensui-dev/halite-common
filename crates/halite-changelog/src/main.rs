@@ -1,10 +1,11 @@
-//! `halite-changelog`: previews a project's changelog from its repository (Halite Deploy,
-//! epic E8). Uploading to Halite Deploy (`publish`) comes with Deploy's changelog storage.
+//! `halite-changelog`: previews a project's changelog from its repository and uploads it to
+//! Halite Deploy (epic E8).
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use halite_changelog::publish::{self, Target};
 use halite_changelog::rules::{Matched, Rules};
 use halite_changelog::{BuildError, Options, RULES_FILE, build, git::Repo, render, summary};
 
@@ -12,6 +13,9 @@ const USAGE: &str = "Usage:
   halite-changelog preview [--repo DIR] [--from REV] [--to REV] [--version V] [--config FILE] [--json]
       The release's changelog: from the previous tag (or --from) to --to (default HEAD).
       The version is the tag at --to, or Unreleased. --json prints the JSON Halite Deploy takes.
+  halite-changelog publish (--changelog NAME | --project NAME) [--server URL] [--repo DIR] [--from REV] [--to REV] [--version V] [--config FILE]
+      Uploads the release to Halite Deploy, as preview reads it. The upload token comes from
+      HALITE_CHANGELOG_TOKEN; the address from --server or HALITE_DEPLOY_URL.
   halite-changelog check [--repo DIR] [--config FILE]
       Checks the rules file (default .halite/changelog.toml).
   halite-changelog test [--repo DIR] [--config FILE] [LINE...]
@@ -26,6 +30,9 @@ struct Args {
     to: Option<String>,
     version: Option<String>,
     config: Option<PathBuf>,
+    changelog: Option<String>,
+    project: Option<String>,
+    server: Option<String>,
     json: bool,
     lines: Vec<String>,
 }
@@ -40,6 +47,9 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
             "--to" => a.to = Some(value("--to")?),
             "--version" => a.version = Some(value("--version")?),
             "--config" => a.config = Some(value("--config")?.into()),
+            "--changelog" => a.changelog = Some(value("--changelog")?),
+            "--project" => a.project = Some(value("--project")?),
+            "--server" => a.server = Some(value("--server")?),
             "--json" => a.json = true,
             s if s.starts_with("--") => return Err(format!("unknown option {s}")),
             _ if a.command == "test" => a.lines.push(arg),
@@ -121,6 +131,7 @@ fn run(a: &Args) -> Result<(), String> {
             }
             Ok(())
         }
+        "publish" => publish_release(a, &dir, text),
         "preview" => {
             let opts = Options {
                 from: a.from.clone(),
@@ -146,6 +157,58 @@ fn run(a: &Args) -> Result<(), String> {
         }
         other => Err(format!("unknown command {other:?}")),
     }
+}
+
+/// `publish`: builds the release as `preview` does and uploads it. A build failure is
+/// reported to Halite Deploy before exiting, so admins see why nothing arrived.
+fn publish_release(a: &Args, dir: &std::path::Path, rules: Option<String>) -> Result<(), String> {
+    let target = match (&a.changelog, &a.project) {
+        (Some(c), None) => Target::Changelog(c.clone()),
+        (None, Some(p)) => Target::Project(p.clone()),
+        _ => return Err("say which changelog: --changelog NAME (or --project NAME)".into()),
+    };
+    let (Target::Changelog(name) | Target::Project(name)) = &target;
+    publish::check_name(name).map_err(|e| e.to_string())?;
+    let server = a
+        .server
+        .clone()
+        .or_else(|| std::env::var(publish::SERVER_VAR).ok())
+        .ok_or_else(|| format!("say where Halite Deploy is: --server URL or {}", publish::SERVER_VAR))?;
+    let server = publish::check_server(&server).map_err(|e| e.to_string())?;
+    let token = publish::token_from_env().map_err(|e| e.to_string())?;
+    let opts = Options {
+        from: a.from.clone(),
+        to: a.to.clone().unwrap_or_else(|| "HEAD".to_owned()),
+        version: a.version.clone(),
+        rules,
+    };
+    let built = match build(&Repo::new(dir), &opts) {
+        Ok(b) => b,
+        Err(e) => {
+            let version = a.version.clone().unwrap_or_else(|| opts.to.clone());
+            publish::report_failure(
+                &server,
+                &target,
+                &token,
+                &version,
+                &format!("halite-changelog reported \"{e}\""),
+            );
+            return Err(e.to_string());
+        }
+    };
+    for w in &built.warnings {
+        eprintln!("halite-changelog: {w}");
+    }
+    publish::upload(&server, &target, &token, &built.release).map_err(|e| e.to_string())?;
+    let n = built.release.entries.len();
+    let mut out = std::io::stdout().lock();
+    writeln!(
+        out,
+        "Uploaded {} to {name}: {n} change{}.",
+        built.release.version,
+        if n == 1 { "" } else { "s" }
+    )
+    .map_err(|e| e.to_string())
 }
 
 fn capital(s: &str) -> String {

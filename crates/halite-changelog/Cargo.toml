@@ -11,10 +11,13 @@ publish.workspace = true
 [dependencies]
 regex = "1.13.2"
 ring.workspace = true
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8.5"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde"] }
+ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "json"] }
 
 [dev-dependencies]
 tempfile.workspace = true
