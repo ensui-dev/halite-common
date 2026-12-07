@@ -53,3 +53,7 @@ python3 scripts/build-tokens.py <design workspace>/tokens   # regenerate the tok
 ```
 
 Licence: [MIT](LICENSE)
+
+## AI usage
+
+Halite is built with AI assistance, and every change is reviewed by a person before it is merged. See [AI_USAGE.md](AI_USAGE.md).
