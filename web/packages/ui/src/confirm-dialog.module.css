@@ -1,0 +1,79 @@
+/* Pattern 2's confirmation (design web/components.md, ConfirmDialog). */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--halite-space-scale-4);
+  background: var(--halite-color-overlay-scrim);
+}
+
+.modal {
+  inline-size: 100%;
+  max-inline-size: 32rem;
+  max-block-size: 100%;
+  overflow: auto;
+  background: var(--halite-color-surface-overlay);
+  border-radius: var(--halite-radius-dialog);
+  box-shadow: var(--halite-shadow-overlay);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--halite-space-scale-4);
+  padding: var(--halite-space-scale-6);
+  outline: none;
+}
+
+.title {
+  margin: 0;
+}
+
+.body p {
+  margin: 0 0 var(--halite-space-scale-2);
+}
+
+.ack {
+  display: flex;
+  gap: var(--halite-space-scale-2);
+  align-items: flex-start;
+  padding: var(--halite-space-scale-2);
+  border: 1px solid transparent;
+  border-radius: var(--halite-radius-control);
+}
+
+.needed {
+  border-color: var(--halite-color-warning);
+}
+
+.reauth {
+  padding-block-start: var(--halite-space-scale-2);
+  border-block-start: 1px solid var(--halite-color-border-subtle);
+}
+
+.error {
+  margin: 0;
+  color: var(--halite-color-danger);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--halite-space-scale-2);
+  justify-content: flex-end;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scrim[data-entering] {
+    animation: fade var(--halite-motion-transition-enter-duration) var(--halite-motion-transition-enter-easing);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}

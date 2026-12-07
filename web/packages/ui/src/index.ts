@@ -1,5 +1,6 @@
 // Halite's web components (design web/components.md). Names follow that list one-to-one.
 export { Button, type ButtonProps } from "./button";
+export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
 export { ErrorPanel } from "./error-panel";
 export { Link, PageHeader, Section, Skeleton } from "./layout";
 export { Banner, EmptyState, FullPageState } from "./messages";
