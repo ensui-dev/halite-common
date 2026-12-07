@@ -27,7 +27,10 @@ export async function api<T>(
   path: string,
   options: { body?: unknown; ifNoneMatch?: string; idempotencyKey?: string } = {},
 ): Promise<ApiResult<T>> {
-  const s = apiSettings();
+  // Cookies first: during a build's prerender this is where Next.js stops and marks the
+  // component dynamic. Checking the settings first would throw there instead, since a build
+  // has no API address.
   const jar = await cookies();
+  const s = apiSettings();
   return apiRequest<T>(s, jar.get(s.cookieName)?.value, method, path, options);
 }
