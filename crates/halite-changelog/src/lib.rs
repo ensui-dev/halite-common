@@ -7,6 +7,7 @@
 
 pub mod git;
 pub mod model;
+#[cfg(feature = "publish")]
 pub mod publish;
 pub mod render;
 pub mod rules;

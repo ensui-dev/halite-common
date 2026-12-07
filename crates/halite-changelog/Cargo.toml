@@ -8,18 +8,30 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+default = ["publish"]
+# `halite-changelog publish` and its HTTP client. Halite Deploy, which only reads the model,
+# turns it off.
+publish = ["dep:ureq", "dep:rustls", "dep:rustls-native-certs", "dep:serde_json"]
+
+[[bin]]
+name = "halite-changelog"
+path = "src/main.rs"
+required-features = ["publish"]
+
 [dependencies]
 regex = "1.13.2"
 ring.workspace = true
-rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
-rustls-native-certs = "0.8.5"
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+rustls-native-certs = { version = "0.8.5", optional = true }
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde"] }
-ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "json"] }
+ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "json"], optional = true }
 
 [dev-dependencies]
+serde_json.workspace = true
 tempfile.workspace = true
 
 [lints]
