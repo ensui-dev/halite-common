@@ -6,7 +6,7 @@ Status: the owner answered its questions on 2026-12-07:
   reverses the earlier `halite-web` monorepo answer and C.10;
 - Halite Deploy moves first.
 
-One question is left for the owner: where the Vault website lives (section 11).
+The Vault website lives in its own repository, halite-vault (the owner, 2026-12-07; section 11).
 
 No new web pages are built in Maud. Rust API work continues alongside.
 
@@ -239,25 +239,17 @@ ones, so the frontend and the API can't drift, and one pull request changes both
   - a JavaScript size budget per route, failing CI when exceeded.
 - Every heavy build and test run goes through the machine's shared queue (`job --`).
 
-## 11. The owner's answers, and one question left
+## 11. The owner's answers
 
 Answered on 2026-12-07:
 1. **Section 5:** Option A, the Rust app keeps the session.
 2. **Where the code lives:** each app's frontend in its own repository, next to its backend.
    This replaces the `halite-web` monorepo answer given earlier the same day.
 3. **The order:** Halite Deploy first, as in section 9.
-
-**Left: where the Vault website lives.** It has no Rust backend of its own. Without sync it
-needs no server at all, and with sync its server is Halite ID's vault API.
-- **halite-vault, its own repository (recommended):** D109 already named it. It's the one app
-  that runs entirely in the browser, with its own release signing and its own spec tests
-  (`specs/vault/`). That's closer to the Halite Vault phone apps' own repository than to Halite
-  ID.
-- **In halite-id, next to its sync API:** this follows "next to its backend" literally, but it
-  ties a browser-only app's signed releases to Halite ID's releases.
-
-**Also the owner's call:** `ensui-dev/halite-web`, created for the monorepo, now holds only a
-licence. It can be deleted or archived.
+4. **The Vault website lives in halite-vault, its own repository** (D109). It runs entirely in
+   the browser, with its own signed releases and spec tests, and it uses Halite ID's vault API
+   only for sync.
+5. **`ensui-dev/halite-web`,** created for the dropped monorepo, is to be deleted, by the owner.
 
 ## 12. What happens to current work
 
