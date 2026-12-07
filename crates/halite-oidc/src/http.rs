@@ -52,6 +52,9 @@ impl HyperHttp {
     ///
     /// # Errors
     /// If the system's CA store can't be loaded.
+    // rustls 0.23.48 deprecates the *ring* provider (no post-quantum key exchange, which
+    // needs aws-lc-rs, a C build this workspace avoids).
+    #[allow(deprecated)]
     pub fn new() -> Result<Self, String> {
         let https = hyper_rustls::HttpsConnectorBuilder::new()
             .with_provider_and_native_roots(Arc::new(rustls::crypto::ring::default_provider()))
