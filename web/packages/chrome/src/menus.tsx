@@ -62,7 +62,9 @@ export function AccountSlot({
   useEffect(() => setTheme(readTheme()), []);
   return (
     <MenuTrigger>
-      <Button className={cx(styles.account)} aria-label={`Account: ${name}`}>
+      {/* No aria-label: the button is named by what it shows ("mario-f Your role: admin"), so
+          people using voice control can say what they see (WCAG 2.5.3). The menu is "Account". */}
+      <Button className={cx(styles.account)}>
         <span className={cx(styles.avatar)} aria-hidden="true">
           {name.slice(0, 1).toUpperCase()}
         </span>

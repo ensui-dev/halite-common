@@ -35,6 +35,12 @@ describe("AppFrame", () => {
     expect(html).toMatch(/<main id="main"/);
   });
 
+  it("names the account button by what it shows, for voice control (WCAG 2.5.3)", () => {
+    const button = /<button[^>]*>(?:(?!<\/button>).)*mario-f(?:(?!<\/button>).)*<\/button>/s.exec(page("/projects/shop"))?.[0] ?? "";
+    expect(button).toContain("Your role: admin");
+    expect(button).not.toContain("aria-label");
+  });
+
   it("marks where you are with the filled icon, including below a section", () => {
     const html = page("/projects/shop");
     expect(html).toMatch(/aria-current="page" href="\/projects"|href="\/projects" aria-current="page"/);
