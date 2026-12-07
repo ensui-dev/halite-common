@@ -9,11 +9,14 @@
     ".": "./src/index.ts"
   },
   "peerDependencies": {
+    "@halite/icons": "0.7.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "dependencies": {
-    "@halite/icons": "workspace:*",
     "react-aria-components": "1.23.0"
+  },
+  "devDependencies": {
+    "@halite/icons": "workspace:*"
   }
 }

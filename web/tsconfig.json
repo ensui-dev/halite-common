@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["packages/*/src/**/*", "packages/*/*.d.ts", "*.d.ts"]
+  "include": ["packages/*/src/**/*", "packages/*/*.d.ts", "*.d.ts", "packages.test.ts"]
 }
