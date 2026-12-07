@@ -1,0 +1,157 @@
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--halite-size-control-default);
+  block-size: var(--halite-size-control-default);
+  padding: 0;
+  border: 0;
+  border-radius: var(--halite-radius-full);
+  background: transparent;
+  color: var(--halite-color-text-default);
+  cursor: pointer;
+}
+
+.iconButton[data-hovered],
+.account[data-hovered] {
+  background: var(--halite-color-surface-container);
+}
+
+.account {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--halite-space-inline);
+  min-block-size: var(--halite-size-control-default);
+  padding-block: var(--halite-space-scale-1);
+  padding-inline: var(--halite-space-scale-1) var(--halite-space-scale-2);
+  border: 0;
+  border-radius: var(--halite-radius-full);
+  background: transparent;
+  color: var(--halite-color-text-default);
+  font: inherit;
+  cursor: pointer;
+}
+
+.avatar,
+.accountSkeleton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--halite-size-control-compact);
+  block-size: var(--halite-size-control-compact);
+  border-radius: var(--halite-radius-full);
+  background: var(--halite-color-surface-container);
+  font-weight: var(--halite-type-label-weight);
+}
+
+/* The skeleton keeps the slot's width so the top bar doesn't move when the account arrives. */
+.accountSkeleton {
+  inline-size: 10rem;
+}
+
+.who {
+  display: none;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+}
+
+.name {
+  font-size: var(--halite-type-detail-size);
+  line-height: var(--halite-type-detail-line-height);
+  font-weight: var(--halite-type-label-weight);
+}
+
+.role {
+  color: var(--halite-color-text-muted);
+}
+
+.popover {
+  min-inline-size: 14rem;
+  padding: var(--halite-space-scale-1);
+  border: 1px solid var(--halite-color-border-subtle);
+  border-radius: var(--halite-radius-container);
+  background: var(--halite-color-surface-overlay);
+  box-shadow: var(--halite-shadow-overlay);
+}
+
+.menu {
+  outline: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--halite-space-scale-3);
+  min-block-size: var(--halite-size-control-default);
+  padding-inline: var(--halite-space-scale-3);
+  border-radius: var(--halite-radius-control);
+  color: var(--halite-color-text-default);
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+}
+
+.item[data-focused] {
+  background: var(--halite-color-surface-container);
+}
+
+.item[data-focus-visible] {
+  outline: var(--halite-size-focus-width) solid var(--halite-color-accent-focus);
+  outline-offset: calc(-1 * var(--halite-size-focus-width));
+}
+
+.itemLabel {
+  flex: 1;
+}
+
+.sectionHeading {
+  padding: var(--halite-space-scale-2) var(--halite-space-scale-3) var(--halite-space-scale-1);
+  color: var(--halite-color-text-muted);
+}
+
+.separator {
+  block-size: 1px;
+  margin-block: var(--halite-space-scale-1);
+  background: var(--halite-color-border-subtle);
+}
+
+.tile {
+  inline-size: var(--halite-size-icon-nav);
+  block-size: var(--halite-size-icon-nav);
+  border-radius: var(--halite-radius-inner);
+}
+
+.tile-id {
+  background: var(--halite-color-app-id-accent);
+}
+
+.tile-deploy {
+  background: var(--halite-color-app-deploy-accent);
+}
+
+.tile-fleet {
+  background: var(--halite-color-app-fleet-accent);
+}
+
+.tile-projects {
+  background: var(--halite-color-app-projects-accent);
+}
+
+.tile-desk {
+  background: var(--halite-color-app-desk-accent);
+}
+
+.tile-dash {
+  background: var(--halite-color-app-dash-accent);
+}
+
+.tile-vault {
+  background: var(--halite-color-app-vault-accent);
+}
+
+@media (width >= 840px) {
+  .who {
+    display: flex;
+  }
+}

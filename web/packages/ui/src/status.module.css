@@ -1,0 +1,69 @@
+.status {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--halite-space-stack-tight);
+}
+
+.word {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--halite-space-scale-1);
+  font-weight: var(--halite-type-label-weight);
+}
+
+/* The word stays in the text colour; only the glyph carries the status colour. */
+.label {
+  color: var(--halite-color-text-default);
+}
+
+.detail {
+  color: var(--halite-color-text-muted);
+}
+
+.glyph {
+  position: relative;
+  display: inline-flex;
+}
+
+.info {
+  color: var(--halite-color-info);
+}
+
+.running {
+  color: var(--halite-color-action-primary);
+}
+
+.warning {
+  color: var(--halite-color-warning);
+}
+
+.success {
+  color: var(--halite-color-success);
+}
+
+.danger {
+  color: var(--halite-color-danger);
+}
+
+.muted {
+  color: var(--halite-color-text-muted);
+}
+
+/* Running: a rotating arc over the half-filled circle, only when motion is allowed. */
+@media (prefers-reduced-motion: no-preference) {
+  .glyph.running::after {
+    content: "";
+    position: absolute;
+    inset: -0.15em;
+    border: 0.1em solid transparent;
+    border-block-start-color: currentColor;
+    border-radius: var(--halite-radius-full);
+    animation: turn 1200ms linear infinite;
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}

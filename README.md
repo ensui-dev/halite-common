@@ -21,7 +21,9 @@ More crates (`halite-events`) arrive as the apps need them. Apps depend on a tag
 | `@halite/tokens` | the design tokens as CSS, one stylesheet per app (four themes), and the type role classes |
 | `@halite/icons` | Phosphor 2.1.1 (Regular and Fill) and Halite's own glyphs as React components |
 | `@halite/config` | the Content-Security-Policy builder (hash-based, no nonces), TypeScript and ESLint settings |
-| `@halite/chrome` | the theme choice (System, Light, Dark) and its fixed `<head>` script; next, the app frame and navigation |
+| `@halite/ui` | the components from the design's list, on React Aria Components (first ones: buttons, status, banners, error panels, skeletons, page headers) |
+| `@halite/chrome` | the app frame, navigation, app switcher and account slot; the theme choice (System, Light, Dark) and its fixed `<head>` script |
+| `@halite/session` | the backend-for-frontend glue: Next.js calls its own Rust app with the person's session cookie and the frontend secret |
 
 ```jsonc
 // an app's web/package.json

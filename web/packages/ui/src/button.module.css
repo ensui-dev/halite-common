@@ -1,0 +1,108 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--halite-space-inline);
+  min-block-size: var(--halite-size-control-default);
+  min-inline-size: var(--halite-size-target-web);
+  padding-block: var(--halite-space-inset-control-block);
+  padding-inline: var(--halite-space-inset-control-inline);
+  border: 1px solid transparent;
+  border-radius: var(--halite-radius-full);
+  font: inherit;
+  font-size: var(--halite-type-label-size);
+  line-height: var(--halite-type-label-line-height);
+  font-weight: var(--halite-type-label-weight);
+  cursor: pointer;
+  transition:
+    background-color var(--halite-motion-transition-feedback-duration) var(--halite-motion-transition-feedback-easing),
+    border-color var(--halite-motion-transition-feedback-duration) var(--halite-motion-transition-feedback-easing);
+}
+
+.compact {
+  min-block-size: var(--halite-size-control-compact);
+}
+
+.primary {
+  background: var(--halite-color-action-primary);
+  color: var(--halite-color-action-primary-on);
+}
+
+.primary[data-hovered] {
+  background: var(--halite-color-action-primary-hover);
+}
+
+.secondary {
+  background: transparent;
+  border-color: var(--halite-color-border-strong);
+  color: var(--halite-color-text-default);
+}
+
+.secondary[data-hovered] {
+  background: var(--halite-color-surface-container);
+}
+
+.quiet {
+  background: transparent;
+  color: var(--halite-color-action-primary);
+  padding-inline: var(--halite-space-scale-2);
+}
+
+.quiet[data-hovered] {
+  background: var(--halite-color-action-primary-subtle);
+}
+
+.danger {
+  background: var(--halite-color-danger);
+  color: var(--halite-color-danger-on);
+}
+
+.danger[data-hovered] {
+  background: var(--halite-color-danger-hover);
+}
+
+/* A disabled primary becomes an outline with muted text (the design's D30 drawing call). */
+.button[data-disabled] {
+  background: transparent;
+  border-color: var(--halite-color-border-subtle);
+  color: var(--halite-color-text-muted);
+  cursor: not-allowed;
+}
+
+.button[data-pending] {
+  cursor: progress;
+}
+
+.spinner {
+  inline-size: 1em;
+  block-size: 1em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: var(--halite-radius-full);
+  animation: spin 800ms linear infinite;
+}
+
+.reason {
+  color: var(--halite-color-text-muted);
+  font-size: var(--halite-type-detail-size);
+  line-height: var(--halite-type-detail-line-height);
+}
+
+.withReason {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--halite-space-inline);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (forced-colors: active) {
+  .button {
+    border-color: ButtonText;
+  }
+}

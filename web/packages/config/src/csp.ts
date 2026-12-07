@@ -3,13 +3,23 @@
  * nonces, so a Partial Prerendering shell stays the same for everyone and stays cacheable.
  *
  * Scripts run only from the app's own origin or when their SHA-256 is listed: the theme script
- * (@halite/chrome) and whatever the build reports. Styles come only from the app's own files:
- * nothing in Halite sets inline styles (the lint rules ban them).
+ * (@halite/chrome) and whatever the build reports. Styles come only from the app's own files;
+ * Halite's code sets no inline styles (the lint rules ban them), and the few fixed `style`
+ * attributes React Aria renders are allowed by the hash of each exact value.
  */
+
+import { createHash } from "node:crypto";
 
 export type CspOptions = {
   /** `sha256-…` sources (without quotes) for the inline scripts the pages carry. */
   scriptHashes: readonly string[];
+  /**
+   * Exact `style` attribute values the server-rendered HTML may carry, allowed by hash with
+   * `style-src-attr 'unsafe-hashes'`. Halite's own code sets none (the lint rules ban them); React
+   * Aria Components renders a few fixed ones (visually hidden inputs), listed in @halite/ui's
+   * STYLE_ATTRIBUTES and checked by its tests.
+   */
+  styleAttributes?: readonly string[];
   /** Origins the browser may connect to besides its own (none by default). */
   connect?: readonly string[];
   /** Origins forms may post to besides the app's own (for example Halite ID's sign-in). */
@@ -37,10 +47,12 @@ export function buildCsp(options: CspOptions): string {
     throw new Error("the development CSP can't be used in a production build");
   }
   const hashes = [...new Set(options.scriptHashes)].map((h) => `'${h}'`);
+  const styleHashes = [...new Set(options.styleAttributes ?? [])].map((v) => `'${sha256SourceSync(v)}'`);
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
     ["script-src", ["'self'", ...hashes, ...(options.development ? ["'unsafe-eval'"] : [])]],
     ["style-src", ["'self'"]],
+    ...(styleHashes.length ? ([["style-src-attr", ["'unsafe-hashes'", ...styleHashes]]] as [string, string[]][]) : []),
     ["img-src", ["'self'", "data:"]],
     ["font-src", ["'self'"]],
     ["connect-src", ["'self'", ...(options.connect ?? [])]],
@@ -54,6 +66,11 @@ export function buildCsp(options: CspOptions): string {
   const policy = directives.map(([name, values]) => `${name} ${values.join(" ")}`);
   if (options.https) policy.push("upgrade-insecure-requests");
   return policy.join("; ");
+}
+
+/** The `sha256-…` source for an exact text, computed on the server (Node). */
+export function sha256SourceSync(text: string): string {
+  return `sha256-${createHash("sha256").update(text, "utf8").digest("base64")}`;
 }
 
 /** The `sha256-…` source for an inline script's exact text. */

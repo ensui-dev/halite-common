@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCsp, sha256Source } from "./csp";
+import { buildCsp, sha256Source, sha256SourceSync } from "./csp";
 
 describe("buildCsp", () => {
   it("allows only the app's own files and the listed script hashes", () => {
@@ -30,9 +30,19 @@ describe("buildCsp", () => {
   });
 });
 
+describe("style attributes", () => {
+  it("are allowed only by the hash of each exact value", () => {
+    const csp = buildCsp({ scriptHashes: [], styleAttributes: ["display:none", "display:none"], https: true });
+    expect(csp).toContain(`style-src-attr 'unsafe-hashes' '${sha256SourceSync("display:none")}'`);
+    expect(csp.match(/sha256-/g)).toHaveLength(1);
+    expect(buildCsp({ scriptHashes: [], https: true })).not.toContain("style-src-attr");
+  });
+});
+
 describe("sha256Source", () => {
   it("matches the browser's hash of the exact script text", async () => {
     // printf 'alert(1)' | openssl dgst -sha256 -binary | base64
     expect(await sha256Source("alert(1)")).toBe("sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI=");
+    expect(sha256SourceSync("alert(1)")).toBe("sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI=");
   });
 });

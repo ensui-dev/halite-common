@@ -1,0 +1,296 @@
+/* Window classes (D16): compact < 600 px, medium 600–839, expanded 840 and up. Custom media
+   can't read variables, so the breakpoints repeat the token values (600, 840) here. */
+
+.frame,
+.frameNoNav {
+  display: grid;
+  min-block-size: 100dvh;
+  grid-template-rows: var(--halite-size-layout-bar) 1fr;
+  grid-template-areas:
+    "bar"
+    "main";
+}
+
+.skip {
+  position: absolute;
+  inset-inline-start: var(--halite-space-scale-2);
+  inset-block-start: calc(-1 * var(--halite-size-layout-bar));
+  z-index: 10;
+  padding: var(--halite-space-inset-control-block) var(--halite-space-inset-control-inline);
+  border-radius: var(--halite-radius-control);
+  background: var(--halite-color-surface-overlay);
+  color: var(--halite-color-text-default);
+}
+
+.skip:focus {
+  inset-block-start: var(--halite-space-scale-2);
+}
+
+.bar {
+  grid-area: bar;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--halite-space-inline);
+  padding-inline: var(--halite-space-gutter-compact);
+  background: var(--halite-color-surface-raised);
+  border-block-end: 1px solid var(--halite-color-border-subtle);
+}
+
+.home {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--halite-space-inline);
+  min-block-size: var(--halite-size-target-web);
+  color: var(--halite-color-text-default);
+  text-decoration: none;
+}
+
+.mark {
+  display: inline-flex;
+  color: var(--halite-color-accent);
+}
+
+/* The app name: label role at 16 px, 650 (design web/components.md, TopBar). */
+.appName {
+  font-size: var(--halite-type-title-row-size);
+  line-height: var(--halite-type-title-row-line-height);
+  font-weight: var(--halite-type-label-weight);
+  white-space: nowrap;
+}
+
+.search {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  min-inline-size: 0;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+}
+
+.menuButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--halite-size-control-default);
+  block-size: var(--halite-size-control-default);
+  padding: 0;
+  border: 0;
+  border-radius: var(--halite-radius-full);
+  background: transparent;
+  color: var(--halite-color-text-default);
+  cursor: pointer;
+}
+
+.menuButton[data-hovered] {
+  background: var(--halite-color-surface-container);
+}
+
+.nav {
+  display: none;
+  grid-area: nav;
+  position: sticky;
+  inset-block-start: var(--halite-size-layout-bar);
+  align-self: start;
+  block-size: calc(100dvh - var(--halite-size-layout-bar));
+  overflow-y: auto;
+  padding-block: var(--halite-space-scale-3);
+  background: var(--halite-color-surface-raised);
+  border-inline-end: 1px solid var(--halite-color-border-subtle);
+}
+
+.navInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--halite-space-scale-4);
+}
+
+.navList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--halite-space-scale-0-5);
+  margin: 0;
+  padding: 0 var(--halite-space-scale-2);
+  list-style: none;
+}
+
+.navItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--halite-space-scale-3);
+  min-block-size: var(--halite-size-control-default);
+  padding-inline: var(--halite-space-scale-3);
+  border-radius: var(--halite-radius-control);
+  color: var(--halite-color-text-default);
+  text-decoration: none;
+}
+
+.navItem:hover {
+  background: var(--halite-color-surface-container);
+}
+
+/* Where you are: the accent tint, a 3 px accent bar, the filled icon, a heavier label. */
+.navItem[aria-current="page"] {
+  background: var(--halite-color-accent-subtle);
+  font-weight: var(--halite-type-label-weight);
+}
+
+.navItem[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--halite-space-scale-2);
+  inset-inline-start: 0;
+  inline-size: 3px;
+  border-radius: var(--halite-radius-full);
+  background: var(--halite-color-accent);
+}
+
+.navIcon {
+  display: inline-flex;
+}
+
+.navShort {
+  display: none;
+}
+
+.admin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--halite-space-scale-1);
+}
+
+.adminHeading {
+  margin: 0;
+  padding-inline: var(--halite-space-scale-5);
+  color: var(--halite-color-text-muted);
+}
+
+.main {
+  grid-area: main;
+  inline-size: 100%;
+  max-inline-size: var(--halite-size-layout-content-max);
+  margin-inline: auto;
+  padding: var(--halite-space-section) var(--halite-space-gutter-compact);
+}
+
+.main:focus {
+  outline: none;
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--halite-color-overlay-scrim) 55%, transparent);
+}
+
+.drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: min(20rem, 85vw);
+  background: var(--halite-color-surface-overlay);
+  box-shadow: var(--halite-shadow-overlay);
+}
+
+.drawerDialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--halite-space-scale-2);
+  block-size: 100%;
+  padding: var(--halite-space-scale-2);
+  overflow-y: auto;
+  outline: none;
+}
+
+/* Medium: a rail of icons with short labels; the drawer's button goes away. */
+@media (width >= 600px) {
+  .frame {
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "bar bar"
+      "nav main";
+  }
+
+  .bar > .menuButton,
+  .bar > :first-child:has(> .menuButton) {
+    display: none;
+  }
+
+  .nav {
+    display: block;
+  }
+
+  .navItem {
+    flex-direction: column;
+    gap: var(--halite-space-scale-0-5);
+    padding-block: var(--halite-space-scale-2);
+    padding-inline: var(--halite-space-scale-1);
+    text-align: center;
+  }
+
+  .navLabel {
+    display: none;
+  }
+
+  .navShort {
+    display: block;
+    font-size: var(--halite-type-caption-size);
+    line-height: var(--halite-type-caption-line-height);
+  }
+
+  .adminHeading {
+    padding-inline: var(--halite-space-scale-2);
+    text-align: center;
+  }
+
+  .bar,
+  .main {
+    padding-inline: var(--halite-space-gutter-medium);
+  }
+}
+
+/* Expanded: the full side navigation. */
+@media (width >= 840px) {
+  .nav {
+    inline-size: var(--halite-size-layout-nav);
+  }
+
+  .navItem {
+    flex-direction: row;
+    gap: var(--halite-space-scale-3);
+    padding-block: 0;
+    padding-inline: var(--halite-space-scale-3);
+    text-align: start;
+  }
+
+  .navLabel {
+    display: block;
+  }
+
+  .navShort {
+    display: none;
+  }
+
+  .adminHeading {
+    padding-inline: var(--halite-space-scale-5);
+    text-align: start;
+  }
+
+  .bar,
+  .main {
+    padding-inline: var(--halite-space-gutter-expanded);
+  }
+}
+
+@media (forced-colors: active) {
+  .navItem[aria-current="page"] {
+    outline: 2px solid Highlight;
+  }
+}

@@ -1,0 +1,45 @@
+/* The page basics every Halite app shares. Import once in the root layout, after the app's
+   token stylesheet and type.css. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--halite-color-surface-page);
+  color: var(--halite-color-text-default);
+  font-family: var(--halite-font-sans);
+  font-size: var(--halite-type-body-size);
+  line-height: var(--halite-type-body-line-height);
+}
+
+/* D14 rule 4: a 2 px ring in the app's accent with a 2 px gap, for keyboard focus only. */
+:focus-visible {
+  outline: var(--halite-size-focus-width) solid var(--halite-color-accent-focus);
+  outline-offset: var(--halite-size-focus-offset);
+}
+
+/* Running text stays readable (type.md rule 4). */
+p {
+  max-inline-size: 72ch;
+}
+
+/* Reduced motion: every change still reads, as a short cross-fade or nothing (D18). */
+/* stylelint-disable declaration-no-important -- the reduced-motion override must win over every component. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: var(--halite-motion-duration-reduced) !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: var(--halite-motion-duration-reduced) !important;
+  }
+}
+/* stylelint-enable declaration-no-important */
