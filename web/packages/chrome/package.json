@@ -1,0 +1,14 @@
+{
+  "name": "@halite/chrome",
+  "version": "0.7.0",
+  "private": true,
+  "description": "The frame every Halite web app shares: the theme script and, next, the app frame, navigation, app switcher and account slot.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}

@@ -14,6 +14,20 @@ Shared Rust crates for the Halite suite (Halite Deploy, ID, Projects, Watch, For
 
 More crates (`halite-events`) arrive as the apps need them. Apps depend on a tagged version of this repository.
 
+**Web packages** (`web/packages`, for the apps' Next.js frontends; plan: [docs/nextjs-plan.md](docs/nextjs-plan.md)). Each app installs them from the same release tag as the crates, with no package registry:
+
+| Package | Holds |
+|---|---|
+| `@halite/tokens` | the design tokens as CSS, one stylesheet per app (four themes), and the type role classes |
+| `@halite/icons` | Phosphor 2.1.1 (Regular and Fill) and Halite's own glyphs as React components |
+| `@halite/config` | the Content-Security-Policy builder (hash-based, no nonces), TypeScript and ESLint settings |
+| `@halite/chrome` | the theme choice (System, Light, Dark) and its fixed `<head>` script; next, the app frame and navigation |
+
+```jsonc
+// an app's web/package.json
+"@halite/tokens": "github:ensui-dev/halite-common#v0.7.0&path:web/packages/tokens"
+```
+
 **Documentation:** [docs-halite](https://github.com/ensui-dev/docs-halite) — [shared crates](https://github.com/ensui-dev/docs-halite/blob/main/common/README.md), [suite vision](https://github.com/ensui-dev/docs-halite/blob/main/suite/vision.md).
 
 ## Development
@@ -25,6 +39,17 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo deny --locked check advisories bans licenses sources
+```
+
+The web packages use Node.js 26 and pnpm (version pinned in `web/package.json`):
+
+```sh
+cd web
+pnpm install --frozen-lockfile
+pnpm check          # types, lint, tests
+pnpm audit --audit-level high
+pnpm icons          # regenerate the icon components
+python3 scripts/build-tokens.py <design workspace>/tokens   # regenerate the token CSS
 ```
 
 Licence: [MIT](LICENSE)

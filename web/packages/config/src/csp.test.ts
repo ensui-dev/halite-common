@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { buildCsp, sha256Source } from "./csp";
+
+describe("buildCsp", () => {
+  it("allows only the app's own files and the listed script hashes", () => {
+    const csp = buildCsp({ scriptHashes: ["sha256-abc+/="], https: true });
+    expect(csp).toBe(
+      "default-src 'self'; script-src 'self' 'sha256-abc+/='; style-src 'self'; img-src 'self' data:; " +
+        "font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; " +
+        "object-src 'none'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests",
+    );
+    expect(csp).not.toMatch(/unsafe-inline|unsafe-eval|nonce-/);
+  });
+
+  it("refuses anything that isn't a hash or an https origin", () => {
+    expect(() => buildCsp({ scriptHashes: ["'unsafe-inline'"], https: true })).toThrow();
+    expect(() => buildCsp({ scriptHashes: [], connect: ["http://evil.example"], https: true })).toThrow();
+    expect(() => buildCsp({ scriptHashes: [], formAction: ["https://id.halite.sh/x"], https: true })).toThrow();
+  });
+
+  it("adds eval only for the development server", () => {
+    expect(buildCsp({ scriptHashes: [], https: false, development: true })).toContain("'unsafe-eval'");
+    expect(buildCsp({ scriptHashes: [], https: false })).not.toContain("upgrade-insecure-requests");
+  });
+
+  it("lists extra origins for connections and form posts", () => {
+    const csp = buildCsp({ scriptHashes: [], connect: ["https://id.halite.sh"], formAction: ["https://id.halite.sh"], https: true });
+    expect(csp).toContain("connect-src 'self' https://id.halite.sh");
+    expect(csp).toContain("form-action 'self' https://id.halite.sh");
+  });
+});
+
+describe("sha256Source", () => {
+  it("matches the browser's hash of the exact script text", async () => {
+    // printf 'alert(1)' | openssl dgst -sha256 -binary | base64
+    expect(await sha256Source("alert(1)")).toBe("sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI=");
+  });
+});

@@ -1,0 +1,7 @@
+packages:
+  - packages/*
+# Exact versions only; an upgrade is a pull request naming what it fixes.
+savePrefix: ""
+# Don't install packages published less than a day ago (a compromised release is usually
+# caught within hours).
+minimumReleaseAge: 1440
