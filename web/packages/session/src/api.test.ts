@@ -47,7 +47,8 @@ describe("apiRequest", () => {
 
   it("refuses paths outside the app's API", async () => {
     const { f } = fakeFetch(() => json(200, {}));
-    for (const bad of ["https://evil.example/api/v1/x", "//evil.example/api/v1", "/api/v1/../admin", "/healthz", "/api/v1/./x", "/api/v1/x\nHost: y"]) {
+    for (const bad of ["https://evil.example/api/v1/x", "//evil.example/api/v1", "/api/v1/../admin", "/healthz", "/api/v1/./x", "/api/v1/x\nHost: y",
+      "/api/v1/%2e%2e/admin", "/api/v1/%2E%2e/%2e%2e/healthz", "/api/v1/.%2e/x", "/api/v1/%2fadmin", "/api/v1/%5c..%5cadmin"]) {
       await expect(apiRequest(settings, "abc", "GET", bad, { fetch: f }), bad).rejects.toThrow();
     }
   });

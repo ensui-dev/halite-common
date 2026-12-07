@@ -59,11 +59,20 @@ export function checkSettings(s: ApiSettings): ApiSettings {
   return s;
 }
 
-function checkPath(path: string): void {
-  // Only the app's own API, relative, with no way out of /api/v1 (no SSRF through a crafted path).
-  if (!PATH.test(path) || (path.split("?")[0] ?? "").split("/").some((seg) => seg === ".." || seg === ".")) {
-    throw new Error(`not an API path: ${path}`);
-  }
+/**
+ * The URL for an API path, refusing anything that would leave the app's own /api/v1 (no SSRF and
+ * no leaking the cookie and secret to another route). Checked on the URL as fetch will parse it,
+ * because the URL parser turns `%2e%2e` into `..`; encoded dots and slashes are refused outright.
+ */
+function apiUrl(baseUrl: string, path: string): string {
+  const bad = () => new Error(`not an API path: ${path}`);
+  if (!PATH.test(path) || /%2e|%2f|%5c/i.test(path)) throw bad();
+  const segments = (path.split("?")[0] ?? "").split("/");
+  if (segments.some((seg) => seg === ".." || seg === ".")) throw bad();
+  const base = new URL(baseUrl);
+  const url = new URL(path, base);
+  if (url.origin !== base.origin || !url.pathname.startsWith("/api/v1/") || url.pathname.includes("/../")) throw bad();
+  return url.href;
 }
 
 async function problemFrom(res: Response): Promise<ApiProblem> {
@@ -101,7 +110,7 @@ export async function apiRequest<T>(
   path: string,
   options: { body?: unknown; ifNoneMatch?: string; idempotencyKey?: string; fetch?: typeof fetch } = {},
 ): Promise<ApiResult<T>> {
-  checkPath(path);
+  const url = apiUrl(settings.baseUrl, path);
   const headers: Record<string, string> = {
     Accept: "application/json",
     [FRONTEND_SECRET_HEADER]: settings.secret,
@@ -112,7 +121,7 @@ export async function apiRequest<T>(
   if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
   let res: Response;
   try {
-    res = await (options.fetch ?? fetch)(`${settings.baseUrl}${path}`, {
+    res = await (options.fetch ?? fetch)(url, {
       method,
       headers,
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
