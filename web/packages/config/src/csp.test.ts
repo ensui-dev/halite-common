@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCsp, sha256Source, sha256SourceSync } from "./csp";
+import { buildCsp, newNonce, sha256Source, sha256SourceSync } from "./csp";
 
 describe("buildCsp", () => {
   it("allows only the app's own files and the listed script hashes", () => {
@@ -27,6 +27,23 @@ describe("buildCsp", () => {
     const csp = buildCsp({ scriptHashes: [], connect: ["https://id.halite.sh"], formAction: ["https://id.halite.sh"], https: true });
     expect(csp).toContain("connect-src 'self' https://id.halite.sh");
     expect(csp).toContain("form-action 'self' https://id.halite.sh");
+  });
+});
+
+describe("nonces (signed-in pages)", () => {
+  it("adds this request's nonce beside the hashes, never strict-dynamic or unsafe-inline", () => {
+    const nonce = newNonce();
+    const csp = buildCsp({ scriptHashes: ["sha256-abc="], nonce, https: true });
+    expect(csp).toContain(`script-src 'self' 'nonce-${nonce}' 'sha256-abc='`);
+    expect(csp).not.toMatch(/strict-dynamic|unsafe-inline/);
+  });
+
+  it("are fresh, 128-bit and well formed", () => {
+    const a = newNonce();
+    expect(a).not.toBe(newNonce());
+    expect(Buffer.from(a, "base64")).toHaveLength(16);
+    expect(() => buildCsp({ scriptHashes: [], nonce: "short", https: true })).toThrow();
+    expect(() => buildCsp({ scriptHashes: [], nonce: "x' 'unsafe-inline", https: true })).toThrow();
   });
 });
 

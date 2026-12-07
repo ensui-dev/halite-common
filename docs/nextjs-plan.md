@@ -1,6 +1,7 @@
 # Halite web frontends on Next.js: engineering plan
 
-Status: the owner answered its questions on 2026-12-07:
+Status: the owner answered its questions on 2026-12-07 (and amended C.11 the same day, option B:
+a strict CSP everywhere, nonces and per-request rendering on signed-in pages):
 - the Rust app keeps the session (Option A);
 - **each app's frontend lives in that app's own repository, next to its Rust backend.** This
   reverses the earlier `halite-web` monorepo answer and C.10;
@@ -19,9 +20,9 @@ decided how the screens behave; this document settles how they're built, run and
 | --- | --- |
 | D57 | Every Halite web frontend moves to Next.js. The Rust apps become APIs behind them. |
 | D61, C.10 (amended) | One Next.js app per suite app, each installing, deploying and working on its own (D44). **The owner, 2026-12-07:** each lives in its app's own repository, not in a monorepo (section 3). |
-| C.11 | Hash-based CSP (SRI), so the Partial Prerendering shell stays cacheable. The only inline script is the fixed theme script, allowed by its hash. No nonces. |
+| C.11 (amended) | A strict CSP everywhere: no `'unsafe-inline'` for scripts. **The owner, 2026-12-07 (option B):** public and static pages (Halite ID's sign-in, setup and consent; public changelogs; the Vault website) use hashes and keep the cached PPR shell. Signed-in pages are rendered per request with a fresh nonce (section 6, "The CSP and rendering"). |
 | C.12 | The theme is stored per device (System, Light, Dark), using `color-scheme` and `light-dark()`. There's no server-side setting. |
-| PPR | Cache Components (`cacheComponents: true`) everywhere. Pages are a static shell plus holes, each hole with a skeleton sized to its content, and nothing personal in the shell. |
+| PPR | Cache Components (`cacheComponents: true`) in every app. Public and static pages are a cached static shell plus holes; signed-in pages render per request (C.11 amended) but stream the same way, each hole with a skeleton sized to its content. |
 | Design | The patterns (foundations/patterns 01 to 20) are the component specs, the tokens are the single source (D21), the icons are Phosphor as inline SVG (D19), and the bar is WCAG 2.2 AA (D20). |
 | D113 | The Vault website is TypeScript, kept compatible with the phones by `specs/vault/` in this repository. |
 
@@ -162,8 +163,33 @@ API, unchanged.
   endpoint has no events, the browser polls with ETags every 5 seconds while visible (D42).
   This attaches after hydration, with no "connecting…" phase.
 - **Errors:** a failed hole shows pattern 4's copy in its own area, with [Try again].
-- **Builds:** PPR shells with the `experimental.sri` hashes. The CSP is built once per
+- **Builds:** see "The CSP and rendering" below. The CSP is built once per
   deployment, from the hashes, by the shared `config` package.
+
+### The CSP and rendering (the owner, 2026-12-07, option B)
+
+A test build (Next.js 16.5.0, Cache Components, `experimental.sri`) showed that the plan's first
+idea, one hash-based CSP for every page, can't hold:
+- A hole's content streams as an inline script (`self.__next_f.push(…)`) whose text differs for
+  each person and request, so no fixed hash allows it. SRI covers script *files* only; Next.js's
+  guide lists "Build-time only: Cannot handle dynamically generated scripts".
+- Nonces work only when the page renders per request: Next.js's guide says PPR "is incompatible
+  with nonce-based CSP since static shell scripts won't have access to the nonce".
+- Next.js's own answer for everything else is `script-src 'self' 'unsafe-inline'`, which the
+  owner declined.
+
+So each page is one of two kinds:
+- **Public or static** (no personal data: sign-in, setup, consent, public changelogs, the Vault
+  website): a cached PPR shell, and `script-src 'self'` plus the hashes of its fixed inline
+  scripts (the theme script, React's and Next.js's bootstrap scripts, collected from the build).
+- **Signed in** (Deploy, Fleet, Halite ID's account and admin pages): the root of the signed-in
+  layout awaits `connection()`, so the page renders per request and still streams its holes with
+  skeletons. `proxy.ts` makes a fresh nonce per request; the CSP is `script-src 'self'
+  'nonce-…'` plus the hashes of the few fixed scripts that are prerendered without it (React's
+  timing script). No `'strict-dynamic'`, so script files stay limited to the app's own origin.
+
+Either way there's no `'unsafe-inline'` for scripts. Playwright loads every page in CI and fails
+on any CSP violation, so a Next.js upgrade that adds an unlisted inline script is caught.
 
 ## 7. The Vault website
 
@@ -205,7 +231,8 @@ Each step ends with the pages in daily use before the next starts.
 1. **Foundations:**
    - in halite-common: `web/packages/tokens`, `icons`, `config`, `chrome`, the first `ui`
      components and the session glue (section 5), released as a halite-common tag;
-   - in halite-deploy: the `web/` app skeleton, the CSP and SRI build, the packaging, and CI
+   - in halite-deploy: the `web/` app skeleton, the CSP (nonces on signed-in pages, hashes on
+     public ones), the packaging, and CI
      (type check, lint, unit tests, Playwright with axe, the audit, a bundle-size budget).
 2. **Halite Deploy, read-only:** the dashboard, projects, a project's page, history, a job and
    its live log, and servers. These are routed to Next.js path by path.
