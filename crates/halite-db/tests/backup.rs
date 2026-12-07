@@ -52,6 +52,7 @@ async fn a_backup_restores_the_database_and_files_and_keeps_what_it_replaced() {
         let err = backup::restore(&spec, &first).unwrap_err();
         assert!(err.to_string().contains("halite-x is running"), "{err}");
     }
+    halite_db::testing::wait_until_unlocked(&data, "halite-x");
     let aside = backup::restore(&spec, &first).unwrap().aside;
     assert_eq!(rows(&db).await, ["a", "b"]);
     assert!(

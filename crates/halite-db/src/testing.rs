@@ -221,6 +221,26 @@ fn drop_leftovers(server: &Server) {
     .join();
 }
 
+/// Waits (up to 5 seconds) until nobody holds `<data_dir>/<app>.lock`, for tests that drop a
+/// lock and take it again. A lock belongs to the open file, and a child process started by another
+/// test in the same binary holds a copy of every open file from its fork until its exec: if that
+/// happens just as a test drops its lock, the file stays locked for that moment.
+///
+/// # Panics
+/// If the lock is still held after 5 seconds.
+pub fn wait_until_unlocked(data_dir: &std::path::Path, app: &str) {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        match crate::lock::lock(data_dir, app) {
+            Ok(_) => return,
+            Err(crate::lock::LockError::Running { .. }) if std::time::Instant::now() < until => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(e) => panic!("{app}'s lock is still held: {e}"),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

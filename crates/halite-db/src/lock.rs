@@ -80,7 +80,15 @@ mod tests {
         let err = lock(dir.path(), "halite-x").unwrap_err();
         assert!(err.to_string().contains("halite-x is running"), "{err}");
         drop(held);
-        assert!(lock(dir.path(), "halite-x").is_ok());
+        // A lock belongs to the open file, and a child process another test starts holds a copy
+        // of every open file from its fork until its exec: allow that moment (up to 5 seconds).
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let mut again = lock(dir.path(), "halite-x");
+        while matches!(again, Err(LockError::Running { .. })) && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            again = lock(dir.path(), "halite-x");
+        }
+        assert!(again.is_ok(), "{:?}", again.err());
     }
 
     #[test]
