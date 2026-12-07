@@ -13,7 +13,7 @@ sqlx.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-halite-db = { path = "../halite-db", version = "0.6.0", features = ["testing"] }
+halite-db = { path = "../halite-db", version = "0.7.0", features = ["testing"] }
 tokio.workspace = true
 
 [lints]
