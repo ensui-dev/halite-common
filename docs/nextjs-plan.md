@@ -1,7 +1,11 @@
-# Halite web frontends on Next.js: engineering plan (draft 1)
+# Halite web frontends on Next.js: engineering plan
 
-Status: proposal for the owner's approval (asked for on 2026-12-07). Until it's approved, no new
-web pages are built in Maud. Rust API work continues in the meantime.
+Status: the owner answered its three questions on 2026-12-07:
+- the Rust app keeps the session (Option A);
+- the repository is `halite-web`;
+- Halite Deploy moves first.
+
+No new web pages are built in Maud. Rust API work continues alongside.
 
 This plan turns D57 (the web frontends move to Next.js) into work. The design side has already
 decided how the screens behave; this document settles how they're built, run and moved over.
@@ -45,7 +49,7 @@ decided how the screens behave; this document settles how they're built, run and
 
 ## 3. The repository: `halite-web`
 
-A new public repository, which the owner creates. It's a pnpm workspace, with Turborepo for
+A new public repository, which the owner creates (name chosen by the owner on 2026-12-07). It's a pnpm workspace, with Turborepo for
 cached builds and tasks.
 
 ```
@@ -88,9 +92,9 @@ between apps. `pnpm --filter deploy build` builds Deploy alone.
 ## 5. Sign-in and the backend-for-frontend
 
 D61 says the Next.js server holds the session in an HttpOnly cookie, and no API token reaches
-the browser. There are two ways to do that. **This is the one question for the owner.**
+the browser. There are two ways to do that. **The owner chose Option A on 2026-12-07.**
 
-**Option A (recommended): the Rust app keeps the session.** Today each Rust app already signs
+**Option A (chosen): the Rust app keeps the session.** Today each Rust app already signs
 people in through Halite ID, with its own session table, CSRF tokens, second-factor checks and
 audit log, all reviewed and in production. The Next.js server forwards the browser's session
 cookie to its own Rust app on `127.0.0.1` and renders with the answer.
@@ -203,13 +207,11 @@ can't drift.
   - a JavaScript size budget per route, failing CI when exceeded.
 - Every heavy build and test run goes through the machine's shared queue (`job --`).
 
-## 11. Questions for the owner
+## 11. The owner's answers (2026-12-07)
 
-1. **Section 5:** Option A (the Rust app keeps the session; recommended) or Option B (Next.js
-   keeps the session).
-2. **The repository name** `halite-web`, which the owner creates.
-3. **The order in section 9,** with Halite Deploy first because it has the most pages and the
-   changelog pages wait on it, or Halite ID first because it's smaller.
+1. **Section 5:** Option A, the Rust app keeps the session.
+2. **The repository:** `halite-web`.
+3. **The order:** Halite Deploy first, as in section 9.
 
 ## 12. What happens to current work
 
