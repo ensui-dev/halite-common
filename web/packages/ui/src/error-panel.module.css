@@ -1,0 +1,24 @@
+.panel {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--halite-space-inline);
+  padding: var(--halite-space-inset-panel-compact);
+  border-radius: var(--halite-radius-container);
+  background: var(--halite-color-danger-subtle);
+  color: var(--halite-color-danger-subtle-on);
+}
+
+.text {
+  flex: 1;
+}
+
+.title,
+.line {
+  margin: 0;
+}
+
+@media (forced-colors: active) {
+  .panel {
+    border: 1px solid CanvasText;
+  }
+}

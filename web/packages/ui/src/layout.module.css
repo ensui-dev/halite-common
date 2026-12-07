@@ -1,0 +1,143 @@
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--halite-space-stack-tight);
+  margin-block-end: var(--halite-space-section);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--halite-space-scale-1);
+  inline-size: fit-content;
+  min-block-size: var(--halite-size-target-web);
+  color: var(--halite-color-text-muted);
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--halite-color-text-default);
+  text-decoration: underline;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--halite-space-stack);
+}
+
+.title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--halite-space-inline);
+}
+
+.freshness {
+  color: var(--halite-color-text-muted);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--halite-space-stack);
+  margin-block-end: var(--halite-space-section);
+}
+
+.sectionHeading {
+  margin: 0;
+}
+
+.description {
+  margin: 0;
+  color: var(--halite-color-text-muted);
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--halite-space-stack-tight);
+}
+
+.bone {
+  display: block;
+  border-radius: var(--halite-radius-inner);
+  background: var(--halite-color-surface-container);
+  animation: pulse 1600ms var(--halite-motion-easing-standard) infinite alternate;
+}
+
+.w-full {
+  inline-size: 100%;
+}
+
+.w-half {
+  inline-size: 50%;
+}
+
+.w-third {
+  inline-size: 33%;
+}
+
+.w-control {
+  inline-size: 8rem;
+}
+
+.w-avatar {
+  inline-size: var(--halite-size-control-compact);
+}
+
+.h-line {
+  block-size: var(--halite-type-body-size);
+  margin-block: calc((var(--halite-type-body-line-height) * 1em - 1em) / 2);
+}
+
+.h-row {
+  block-size: var(--halite-size-row-android-two-line);
+}
+
+.h-control {
+  block-size: var(--halite-size-control-default);
+  border-radius: var(--halite-radius-full);
+}
+
+.h-avatar {
+  block-size: var(--halite-size-control-compact);
+  border-radius: var(--halite-radius-full);
+}
+
+/* The pulse stops with reduced motion: a still placeholder reads the same. */
+@media (prefers-reduced-motion: reduce) {
+  .bone {
+    animation: none;
+  }
+}
+
+@keyframes pulse {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.55;
+  }
+}
+
+.link {
+  color: var(--halite-color-action-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.quiet {
+  text-decoration: none;
+}
+
+.quiet:hover {
+  text-decoration: underline;
+}

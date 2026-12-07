@@ -21,6 +21,7 @@ More crates (`halite-events`) arrive as the apps need them. Apps depend on a tag
 | `@halite/tokens` | the design tokens as CSS, one stylesheet per app (four themes), and the type role classes |
 | `@halite/icons` | Phosphor 2.1.1 (Regular and Fill) and Halite's own glyphs as React components |
 | `@halite/config` | the Content-Security-Policy builder (hash-based, no nonces), TypeScript and ESLint settings |
+| `@halite/ui` | the components from the design's list, on React Aria Components (first ones: buttons, status, banners, error panels, skeletons, page headers) |
 | `@halite/chrome` | the theme choice (System, Light, Dark) and its fixed `<head>` script; next, the app frame and navigation |
 
 ```jsonc
