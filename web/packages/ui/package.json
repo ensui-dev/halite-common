@@ -10,11 +10,14 @@
     "./base.css": "./src/base.css"
   },
   "dependencies": {
-    "@halite/icons": "workspace:*",
     "react-aria-components": "1.23.0"
   },
   "peerDependencies": {
+    "@halite/icons": "0.7.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@halite/icons": "workspace:*"
   }
 }

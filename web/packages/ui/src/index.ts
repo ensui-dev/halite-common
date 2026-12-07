@@ -4,5 +4,5 @@ export { ErrorPanel } from "./error-panel";
 export { Link, PageHeader, Section, Skeleton } from "./layout";
 export { Banner, EmptyState, FullPageState } from "./messages";
 export { Status, StatusGlyph, type StatusKind } from "./status";
-export { STYLE_ATTRIBUTES } from "./style-attributes";
+export { STYLE_ATTRIBUTES, STYLE_ELEMENTS } from "./style-attributes";
 export { cx } from "./cx";

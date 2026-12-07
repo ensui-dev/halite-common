@@ -15,3 +15,15 @@ export const STYLE_ATTRIBUTES: readonly string[] = [
   // Table rows carry their nesting level; Halite's tables are flat or at most a few levels deep.
   ...[1, 2, 3, 4].map((level) => `--table-row-level:${level}`),
 ];
+
+/**
+ * The exact text of the `<style>` elements React Aria adds to the page in the browser: the first
+ * pressable element's touch-action rule, and on iOS, while a modal is open, its overscroll rule.
+ * Pass them to `buildCsp({ styleElements })` so the browser applies them under the strict CSP;
+ * without them React Aria's press handling is blocked. A test reads React Aria's installed code
+ * and fails if it adds a style element whose text isn't listed here.
+ */
+export const STYLE_ELEMENTS: readonly string[] = [
+  "@layer {\n  [data-react-aria-pressable] {\n    touch-action: pan-x pan-y pinch-zoom;\n  }\n}",
+  "@layer {\n  * {\n    overscroll-behavior: contain;\n  }\n}",
+];
