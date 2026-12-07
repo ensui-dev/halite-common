@@ -10,6 +10,7 @@ Shared Rust crates for the Halite suite (Halite Deploy, ID, Projects, Watch, For
 | `halite-audit` | the append-only audit log (PostgreSQL), with folding of repeated events |
 | `halite-db` | PostgreSQL for the apps: connecting, health, backups and restore (`pg_dump`), the data directory's lock, a test harness (feature `testing`: a throwaway cluster, one database per test) and the one-time import from SQLite (feature `sqlite-import`) |
 | `halite-oidc` | the OpenID Connect client apps use to sign in through Halite ID (code flow with PKCE, ES256 ID tokens) |
+| `halite-changelog` | changelogs from a repository's own commit style (Halite Deploy, epic E8): `.halite/changelog.toml` with its presets (Conventional Commits, gitmoji, Keep a Changelog, labels, plain) and custom rules; commits, `CHANGELOG.md` and change files (`.changes/*.md`) read into one model; and the `halite-changelog` command line (`preview`, `check`, `test`) |
 
 More crates (`halite-events`) arrive as the apps need them. Apps depend on a tagged version of this repository.
 
