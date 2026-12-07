@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Button, Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover, Separator } from "react-aria-components";
 import { APP_NAMES, type HaliteApp } from "./frame";
 import { cx } from "./cx";
+import { initials } from "./initials";
 import styles from "./menus.module.css";
 import { applyTheme, readTheme, type ThemeChoice } from "./theme";
 
@@ -47,11 +48,15 @@ const THEMES: { id: ThemeChoice; label: string }[] = [
  */
 export function AccountSlot({
   name,
+  displayName,
   role,
   accountHref,
   signOutHref,
 }: {
+  /** The login. */
   name: string;
+  /** The person's name from Halite ID, when the app has one: shown instead of the login. */
+  displayName?: string;
   /** Already worded by the app: "Your role: viewer". */
   role?: string;
   accountHref: string;
@@ -62,12 +67,14 @@ export function AccountSlot({
   useEffect(() => setTheme(readTheme()), []);
   return (
     <MenuTrigger>
-      <Button className={cx(styles.account)} aria-label={`Account: ${name}`}>
+      {/* No aria-label: the button is named by what it shows ("mario-f Your role: admin"), so
+          people using voice control can say what they see (WCAG 2.5.3). The menu is "Account". */}
+      <Button className={cx(styles.account)}>
         <span className={cx(styles.avatar)} aria-hidden="true">
-          {name.slice(0, 1).toUpperCase()}
+          {initials(displayName, name)}
         </span>
         <span className={cx(styles.who)}>
-          <span className={cx(styles.name)}>{name}</span>
+          <span className={cx(styles.name)}>{displayName?.trim() || name}</span>
           {role ? <span className={`${styles.role} caption`}>{role}</span> : null}
         </span>
         <CaretDownIcon size="inline" />
