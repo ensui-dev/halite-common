@@ -48,7 +48,9 @@ export type ApiProblem = {
 
 export type ApiResult<T> = { ok: true; status: number; data: T; etag?: string } | { ok: false; problem: ApiProblem };
 
-const LOCAL = /^http:\/\/(127\.0\.0\.1|\[::1\]|localhost):\d{1,5}$/;
+// Literal loopback addresses only: `localhost` goes through name resolution (/etc/hosts, resolvers),
+// so a misconfiguration could send the cookie and the secret off this machine.
+const LOCAL = /^http:\/\/(127\.0\.0\.1|\[::1\]):\d{1,5}$/;
 const PATH = /^\/api\/v1\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*(\?[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*)?$/;
 
 /** Checks the settings once, at start-up, so a mistake fails loudly instead of leaking a cookie. */

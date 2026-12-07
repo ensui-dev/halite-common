@@ -20,6 +20,8 @@ describe("checkSettings", () => {
     expect(checkSettings(settings)).toBe(settings);
     expect(() => checkSettings({ ...settings, baseUrl: "https://deploy.halite.sh" })).toThrow();
     expect(() => checkSettings({ ...settings, baseUrl: "http://10.0.0.2:8080" })).toThrow();
+    expect(() => checkSettings({ ...settings, baseUrl: "http://localhost:8080" })).toThrow();
+    expect(checkSettings({ ...settings, baseUrl: "http://[::1]:8080" }).baseUrl).toBe("http://[::1]:8080");
     expect(() => checkSettings({ ...settings, secret: "short" })).toThrow();
     expect(() => checkSettings({ ...settings, cookieName: "a=b; x" })).toThrow();
   });
