@@ -1,0 +1,14 @@
+{
+  "name": "@halite/icons",
+  "version": "0.7.0",
+  "private": true,
+  "description": "Phosphor 2.1.1 (Regular and Fill) and Halite's own glyphs as React components.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}

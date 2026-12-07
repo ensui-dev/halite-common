@@ -1,0 +1,63 @@
+/**
+ * The Content-Security-Policy every Halite web app sends (plan section 2, C.11): hash-based, no
+ * nonces, so a Partial Prerendering shell stays the same for everyone and stays cacheable.
+ *
+ * Scripts run only from the app's own origin or when their SHA-256 is listed: the theme script
+ * (@halite/chrome) and whatever the build reports. Styles come only from the app's own files:
+ * nothing in Halite sets inline styles (the lint rules ban them).
+ */
+
+export type CspOptions = {
+  /** `sha256-…` sources (without quotes) for the inline scripts the pages carry. */
+  scriptHashes: readonly string[];
+  /** Origins the browser may connect to besides its own (none by default). */
+  connect?: readonly string[];
+  /** Origins forms may post to besides the app's own (for example Halite ID's sign-in). */
+  formAction?: readonly string[];
+  /** Served over HTTPS: adds `upgrade-insecure-requests`. */
+  https: boolean;
+  /**
+   * `next dev` only: React's development build needs `eval` for its stack traces. Never set in a
+   * production build; `buildCsp` refuses it when NODE_ENV is "production".
+   */
+  development?: boolean;
+};
+
+const HASH = /^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$/;
+const ORIGIN = /^https:\/\/[a-z0-9.-]+(:\d+)?$/;
+
+export function buildCsp(options: CspOptions): string {
+  for (const h of options.scriptHashes) {
+    if (!HASH.test(h)) throw new Error(`not a CSP hash source: ${h}`);
+  }
+  for (const o of [...(options.connect ?? []), ...(options.formAction ?? [])]) {
+    if (!ORIGIN.test(o)) throw new Error(`not an https origin: ${o}`);
+  }
+  if (options.development && process.env.NODE_ENV === "production") {
+    throw new Error("the development CSP can't be used in a production build");
+  }
+  const hashes = [...new Set(options.scriptHashes)].map((h) => `'${h}'`);
+  const directives: [string, string[]][] = [
+    ["default-src", ["'self'"]],
+    ["script-src", ["'self'", ...hashes, ...(options.development ? ["'unsafe-eval'"] : [])]],
+    ["style-src", ["'self'"]],
+    ["img-src", ["'self'", "data:"]],
+    ["font-src", ["'self'"]],
+    ["connect-src", ["'self'", ...(options.connect ?? [])]],
+    ["form-action", ["'self'", ...(options.formAction ?? [])]],
+    ["frame-ancestors", ["'none'"]],
+    ["base-uri", ["'none'"]],
+    ["object-src", ["'none'"]],
+    ["manifest-src", ["'self'"]],
+    ["worker-src", ["'self'"]],
+  ];
+  const policy = directives.map(([name, values]) => `${name} ${values.join(" ")}`);
+  if (options.https) policy.push("upgrade-insecure-requests");
+  return policy.join("; ");
+}
+
+/** The `sha256-…` source for an inline script's exact text. */
+export async function sha256Source(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return `sha256-${Buffer.from(digest).toString("base64")}`;
+}

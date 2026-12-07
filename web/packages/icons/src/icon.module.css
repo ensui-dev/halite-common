@@ -1,0 +1,30 @@
+.icon {
+  flex: none;
+  vertical-align: -0.125em;
+}
+
+.inline {
+  inline-size: 1em;
+  block-size: 1em;
+}
+
+.default {
+  inline-size: var(--halite-size-icon-default);
+  block-size: var(--halite-size-icon-default);
+}
+
+.nav {
+  inline-size: var(--halite-size-icon-nav);
+  block-size: var(--halite-size-icon-nav);
+}
+
+.empty {
+  inline-size: var(--halite-size-icon-empty);
+  block-size: var(--halite-size-icon-empty);
+}
+
+@media (forced-colors: active) {
+  .icon {
+    fill: CanvasText;
+  }
+}
