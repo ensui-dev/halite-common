@@ -47,6 +47,15 @@ describe("nonces (signed-in pages)", () => {
   });
 });
 
+describe("style elements", () => {
+  it("allows each listed style element by its hash in style-src", () => {
+    const text = "@layer {\n  * {\n    overscroll-behavior: contain;\n  }\n}";
+    const csp = buildCsp({ scriptHashes: [], styleElements: [text, text], https: true });
+    expect(csp).toContain("style-src 'self' 'sha256-gYiS/BvZvRcK27JIXTuwhZ3hs2+VJ1X+2gUlE+farlg='; ");
+    expect(csp).not.toContain("unsafe-inline");
+  });
+});
+
 describe("style attributes", () => {
   it("are allowed only by the hash of each exact value", () => {
     const csp = buildCsp({ scriptHashes: [], styleAttributes: ["display:none", "display:none"], https: true });

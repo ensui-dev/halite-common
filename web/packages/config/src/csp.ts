@@ -1,12 +1,14 @@
 /**
- * The Content-Security-Policy every Halite web app sends (plan section 2, C.11): hash-based, no
- * nonces, so a Partial Prerendering shell stays the same for everyone and stays cacheable.
+ * The Content-Security-Policy every Halite web app sends (plan section 2, C.11 as amended): public
+ * pages use hashes alone, so their Partial Prerendering shell stays cacheable; signed-in pages,
+ * rendered per request, add a nonce.
  *
  * Scripts run only from the app's own origin, when their SHA-256 is listed (the theme script from
  * @halite/chrome and the build's fixed scripts), or, on signed-in pages rendered per request, when
- * they carry this request's nonce. Never 'unsafe-inline' (the owner's option B, 2026-12-07). Styles come only from the app's own files;
- * Halite's code sets no inline styles (the lint rules ban them), and the few fixed `style`
- * attributes React Aria renders are allowed by the hash of each exact value.
+ * they carry this request's nonce. Never 'unsafe-inline' (the owner's option B, 2026-12-07).
+ * Styles come only from the app's own files; Halite's code sets no inline styles (the lint rules
+ * ban them), and the few fixed `style` attributes and `<style>` elements React Aria adds are
+ * allowed by the hash of each exact text.
  */
 
 import { createHash } from "node:crypto";
@@ -27,6 +29,11 @@ export type CspOptions = {
    * STYLE_ATTRIBUTES and checked by its tests.
    */
   styleAttributes?: readonly string[];
+  /**
+   * Exact text of `<style>` elements scripts may add, allowed by hash in `style-src`: React
+   * Aria's, listed in @halite/ui's STYLE_ELEMENTS and checked by its tests.
+   */
+  styleElements?: readonly string[];
   /** Origins the browser may connect to besides its own (none by default). */
   connect?: readonly string[];
   /** Origins forms may post to besides the app's own (for example Halite ID's sign-in). */
@@ -58,10 +65,11 @@ export function buildCsp(options: CspOptions): string {
   }
   const hashes = [...new Set(options.scriptHashes)].map((h) => `'${h}'`);
   const styleHashes = [...new Set(options.styleAttributes ?? [])].map((v) => `'${sha256SourceSync(v)}'`);
+  const styleElementHashes = [...new Set(options.styleElements ?? [])].map((v) => `'${sha256SourceSync(v)}'`);
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
     ["script-src", ["'self'", ...(options.nonce ? [`'nonce-${options.nonce}'`] : []), ...hashes, ...(options.development ? ["'unsafe-eval'"] : [])]],
-    ["style-src", ["'self'"]],
+    ["style-src", ["'self'", ...styleElementHashes]],
     ...(styleHashes.length ? ([["style-src-attr", ["'unsafe-hashes'", ...styleHashes]]] as [string, string[]][]) : []),
     ["img-src", ["'self'", "data:"]],
     ["font-src", ["'self'"]],
