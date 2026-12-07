@@ -14,7 +14,7 @@ if (!servers.ok && servers.problem.kind === "signed-out") redirect("/auth/sign-i
 ```
 
 Settings, from the environment, checked once:
-- `HALITE_API_URL`: the Rust app, `http://127.0.0.1:<port>`. Any other host is refused.
+- `HALITE_API_URL`: the Rust app, `http://127.0.0.1:<port>` (or `http://[::1]:<port>`). Any other host is refused, `localhost` included, since it goes through name resolution.
 - `HALITE_FRONTEND_SECRET`: at least 32 characters, the same value the Rust app is given.
 - `HALITE_SESSION_COOKIE`: the Rust app's session cookie name (`__Host-halite` for Halite Deploy).
 
