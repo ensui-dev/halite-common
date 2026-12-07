@@ -28,3 +28,7 @@ cargo deny --locked check advisories bans licenses sources
 ```
 
 Licence: [MIT](LICENSE)
+
+## AI usage
+
+Halite is built with AI assistance, and every change is reviewed by a person before it is merged. See [AI_USAGE.md](AI_USAGE.md).
