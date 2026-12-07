@@ -153,3 +153,15 @@ describe("Status", () => {
     }
   });
 });
+
+describe("ConfirmDialog", () => {
+  it("renders nothing while closed, so pages can hold it ready", async () => {
+    const { ConfirmDialog } = await import("./index");
+    const html = renderToString(
+      <ConfirmDialog isOpen={false} onOpenChange={() => {}} title="Deploy v1.5.0 to shop?" confirmLabel="Deploy v1.5.0" pendingLabel="Deploying v1.5.0…" onConfirm={() => {}}>
+        shop restarts with v1.5.0.
+      </ConfirmDialog>,
+    );
+    expect(html).not.toContain("Deploy v1.5.0 to shop?");
+  });
+});
