@@ -4,7 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// What kind of change an entry is, in the order changelogs show them.
+/// What kind of change an entry is, in the order changelogs show them (the design's pattern
+/// 20).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Category {
@@ -12,6 +13,8 @@ pub enum Category {
     Added,
     /// Changes to existing behaviour.
     Changed,
+    /// Faster or lighter.
+    Performance,
     /// Features that will be removed.
     Deprecated,
     /// Features removed.
@@ -20,8 +23,6 @@ pub enum Category {
     Fixed,
     /// Vulnerabilities fixed.
     Security,
-    /// Faster or lighter.
-    Performance,
     /// Changes the project lists without a category ("List them under Other").
     Other,
 }
@@ -31,11 +32,11 @@ impl Category {
     pub const ALL: [Self; 8] = [
         Self::Added,
         Self::Changed,
+        Self::Performance,
         Self::Deprecated,
         Self::Removed,
         Self::Fixed,
         Self::Security,
-        Self::Performance,
         Self::Other,
     ];
 

@@ -84,6 +84,10 @@ fn reads_a_release_from_tags_commits_and_change_files() {
     assert_eq!(r.rules.as_ref().unwrap().read_at, "v1.5.0");
     assert_eq!(summary(&built.reads), "2 of 5 read · 2 left out · 1 not matched");
 
+    let hostile = Options { from: Some("--output=/tmp/x".into()), ..opts.clone() };
+    let refused = build(&Repo::new(dir.path()), &hostile).unwrap_err().to_string();
+    assert!(refused.contains("isn't a revision"), "{refused}");
+
     let rc = build(&Repo::new(dir.path()), &Options { to: "v1.5.0-rc.1".into(), ..opts.clone() }).unwrap();
     assert_eq!(rc.release.previous.as_deref(), Some("v1.4.2"));
     let unreleased = build(

@@ -35,6 +35,14 @@ impl Repo {
         Self { dir: dir.to_owned() }
     }
 
+    /// Refuses a revision git would read as an option (`--output=…`).
+    fn rev(rev: &str) -> Result<&str, GitError> {
+        if rev.starts_with('-') || rev.is_empty() {
+            return Err(GitError { command: String::new(), message: format!("{rev:?} isn't a revision") });
+        }
+        Ok(rev)
+    }
+
     fn run(&self, args: &[&str]) -> Result<String, GitError> {
         let out = Command::new("git")
             .arg("-C")
@@ -55,7 +63,7 @@ impl Repo {
     /// The tag pointing at `rev`, if any (the newest when several do).
     #[must_use]
     pub fn tag_at(&self, rev: &str) -> Option<String> {
-        let tags = self.run(&["tag", "--points-at", rev, "--sort=-creatordate"]).ok()?;
+        let tags = self.run(&["tag", "--sort=-creatordate", "--points-at", Self::rev(rev).ok()?]).ok()?;
         tags.lines().next().map(str::to_owned)
     }
 
@@ -64,6 +72,7 @@ impl Repo {
     /// version's changes reach back to the previous final version.
     #[must_use]
     pub fn tag_before(&self, rev: &str, finals_only: bool) -> Option<String> {
+        let rev = Self::rev(rev).ok()?;
         let from = if self.tag_at(rev).is_some() { format!("{rev}^") } else { rev.to_owned() };
         let mut args = vec!["describe", "--tags", "--abbrev=0"];
         if finals_only {
@@ -78,7 +87,7 @@ impl Repo {
     /// # Errors
     /// `rev` doesn't exist.
     pub fn date(&self, rev: &str) -> Result<String, GitError> {
-        Ok(self.run(&["log", "-1", "--format=%cs", rev, "--"])?.trim().to_owned())
+        Ok(self.run(&["log", "-1", "--format=%cs", Self::rev(rev)?, "--"])?.trim().to_owned())
     }
 
     /// The commits after `from` up to `to` (all of them without `from`), newest first,
@@ -87,7 +96,11 @@ impl Repo {
     /// # Errors
     /// A revision doesn't exist.
     pub fn commits(&self, from: Option<&str>, to: &str) -> Result<Vec<Commit>, GitError> {
-        let range = from.map_or_else(|| to.to_owned(), |f| format!("{f}..{to}"));
+        let to = Self::rev(to)?;
+        let range = match from {
+            Some(f) => format!("{}..{to}", Self::rev(f)?),
+            None => to.to_owned(),
+        };
         let out = self.run(&["log", "--no-merges", "--format=%H%x00%B%x1e", &range, "--"])?;
         Ok(out
             .split('\u{1e}')
@@ -101,12 +114,13 @@ impl Repo {
     /// A file's contents at `rev`, or `None` if it isn't there.
     #[must_use]
     pub fn file_at(&self, rev: &str, path: &str) -> Option<String> {
-        self.run(&["show", &format!("{rev}:{path}")]).ok()
+        self.run(&["show", &format!("{}:{path}", Self::rev(rev).ok()?)]).ok()
     }
 
     /// The files directly in `dir` at `rev`.
     #[must_use]
     pub fn files_in(&self, rev: &str, dir: &str) -> Vec<String> {
+        let Ok(rev) = Self::rev(rev) else { return Vec::new() };
         self.run(&["ls-tree", "--name-only", rev, &format!("{}/", dir.trim_end_matches('/'))])
             .map_or_else(|_| Vec::new(), |out| out.lines().map(str::to_owned).collect())
     }
