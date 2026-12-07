@@ -1,9 +1,12 @@
 # Halite web frontends on Next.js: engineering plan
 
-Status: the owner answered its three questions on 2026-12-07:
+Status: the owner answered its questions on 2026-12-07:
 - the Rust app keeps the session (Option A);
-- the repository is `halite-web`;
+- **each app's frontend lives in that app's own repository, next to its Rust backend.** This
+  reverses the earlier `halite-web` monorepo answer and C.10;
 - Halite Deploy moves first.
+
+The Vault website lives in its own repository, halite-vault (the owner, 2026-12-07; section 11).
 
 No new web pages are built in Maud. Rust API work continues alongside.
 
@@ -15,7 +18,7 @@ decided how the screens behave; this document settles how they're built, run and
 | Ref | Decision |
 | --- | --- |
 | D57 | Every Halite web frontend moves to Next.js. The Rust apps become APIs behind them. |
-| D61, C.10 | One monorepo of separately deployable Next.js apps, one per suite app. Each installs, deploys and works on its own (D44). |
+| D61, C.10 (amended) | One Next.js app per suite app, each installing, deploying and working on its own (D44). **The owner, 2026-12-07:** each lives in its app's own repository, not in a monorepo (section 3). |
 | C.11 | Hash-based CSP (SRI), so the Partial Prerendering shell stays cacheable. The only inline script is the fixed theme script, allowed by its hash. No nonces. |
 | C.12 | The theme is stored per device (System, Light, Dark), using `color-scheme` and `light-dark()`. There's no server-side setting. |
 | PPR | Cache Components (`cacheComponents: true`) everywhere. Pages are a static shell plus holes, each hole with a skeleton sized to its content, and nothing personal in the shell. |
@@ -47,35 +50,58 @@ decided how the screens behave; this document settles how they're built, run and
   and returns the API's answer, with no business logic or authorisation of its own. Their
   endpoints being discoverable (GHSA-955p) then gives an attacker nothing.
 
-## 3. The repository: `halite-web`
+## 3. Where the code lives
 
-A new public repository, which the owner creates (name chosen by the owner on 2026-12-07). It's a pnpm workspace, with Turborepo for
-cached builds and tasks.
+**Each app's frontend sits in its own repository, next to its Rust backend** (the owner,
+2026-12-07). The frontend and its API change, review and release together.
 
 ```
-apps/
-  deploy/      Halite Deploy's pages        (deploy.halite.sh)
-  id/          Halite ID's pages            (id.halite.sh)
-  fleet/       Halite Fleet's pages         (fleet.halite.sh, later)
-  vault/       Halite Vault website         (vault.halite.sh)
-packages/
-  tokens/      CSS built from halite-design/tokens (four themes × each app)
+halite-deploy/            (the repository, today halite-cicd on disk)
+  crates/                 the Rust workspace, unchanged
+  web/                    Halite Deploy's Next.js app (pnpm), deploy.halite.sh
+    app/  components/  lib/api/  next.config.ts  package.json  pnpm-lock.yaml
+halite-id/
+  crates/
+  web/                    Halite ID's pages, id.halite.sh
+halite-fleet/             (to be created)
+  crates/  web/           fleet.halite.sh
+```
+
+Each `web/` has its own lockfile, tests and CI job. It builds with `pnpm --dir web build` and
+imports nothing from another app.
+
+**Shared code lives in halite-common**, as the shared Rust crates already do, under a new
+`web/` folder that is a pnpm workspace of source packages:
+
+```
+halite-common/web/packages/
+  tokens/      the generated token CSS (four themes × each app), committed (section 4)
   ui/          components from the patterns, on React Aria Components
   chrome/      the frame, navigation, app switcher, account slot, theme script
   icons/       Phosphor 2.1.1 as React components (Regular and Fill)
-  api/         typed clients generated from each Rust API's OpenAPI document
   session/     the backend-for-frontend glue (section 5)
-  config/      shared next.config, CSP builder, ESLint, TypeScript and test settings
+  config/      shared next.config pieces, the CSP builder, ESLint, TypeScript and test settings
 ```
 
-Each app builds and deploys on its own, and depends only on `packages/*`. There are no imports
-between apps. `pnpm --filter deploy build` builds Deploy alone.
+**How apps get it:** the same way the Rust apps get halite-common, a git dependency pinned to
+a release tag. There's no package registry, no publishing step and no token.
+- An app's `package.json` names `"@halite/ui": "github:ensui-dev/halite-common#v0.7.0&path:web/packages/ui"`.
+  pnpm installs a package from a path inside a tagged repository.
+- The packages ship TypeScript and CSS source. Each app compiles them with Next.js's
+  `transpilePackages`, so there's no build step in halite-common.
+- **Upgrading** shared code is a halite-common release (tag), then one dependency bump per app,
+  exactly like the Rust crates. Each app moves when it's ready, so one app's upgrade can't
+  break another's release.
+- **API clients aren't shared.** Each app generates its own from its Rust API's OpenAPI document,
+  inside its own repository (section 9).
 
 ## 4. The design system in code
 
-- **Tokens:** `packages/tokens` runs `halite-design/tokens/build/generate.py` at build time,
-  from a pinned commit of the design workspace. It ships `tokens/build/css/<theme>-<app>.css`
-  as plain CSS files. CI fails if the generated CSS differs from the pinned output.
+- **Tokens:** the design workspace has no remote, so CI can't read it. `web/packages/tokens`
+  therefore holds the generated `tokens/build/css/<theme>-<app>.css` files, committed, with the
+  design commit they came from recorded in its README. A script regenerates them locally with
+  `generate.py`. A change to the tokens is a halite-common pull request showing the CSS
+  difference.
 - **CSS:** CSS Modules reading the token variables. Type roles are classes, as `type.md`
   defines them. No Tailwind, no CSS-in-JS and no `style` attributes: C.11 needs classes and
   tokens only. Lint rules ban inline `style`, and stylelint bans raw colours and sizes.
@@ -83,8 +109,9 @@ between apps. `pnpm --filter deploy build` builds Deploy alone.
   tabs and listboxes, where keyboard and screen-reader behaviour usually breaks when written
   by hand. React Aria brings no styles of its own. There's no styled kit (MUI, Chakra,
   shadcn): those bring their own design and inline styles.
-- **Component list:** the design side writes `web/components.md` (pattern → component →
-  states → tokens), and `packages/ui` follows it one-to-one, with its names. Each component has
+- **Component list:** the design side's `web/components.md` (pattern → component → states →
+  tokens, about 60 components) is the list, and `packages/ui` follows it one-to-one, with its
+  names. Each component has
   a story-free test page in the app's dev build, plus Playwright and axe checks.
 - **Fonts:** `next/font/local` with Atkinson Hyperlegible Next and Mono, self-hosted, at most
   two files on first load.
@@ -120,7 +147,8 @@ API, unchanged.
 
 ## 6. Rendering, data and live updates
 
-- **Reads:** Server Components call the app's API on `127.0.0.1` through `packages/api`.
+- **Reads:** Server Components call the app's API on `127.0.0.1` through its generated client
+  (`web/lib/api`).
   - Anything personal or live sits inside `<Suspense>` holes.
   - Shared, slow-changing data (for example a public changelog) uses `'use cache'`, tagged so a
     change invalidates it.
@@ -135,7 +163,7 @@ API, unchanged.
   This attaches after hydration, with no "connecting…" phase.
 - **Errors:** a failed hole shows pattern 4's copy in its own area, with [Try again].
 - **Builds:** PPR shells with the `experimental.sri` hashes. The CSP is built once per
-  deployment, from the hashes, by `packages/config`.
+  deployment, from the hashes, by the shared `config` package.
 
 ## 7. The Vault website
 
@@ -155,7 +183,10 @@ Each app runs on the same server as its Rust app, so nothing new is exposed.
 - **The server:** Next.js `output: 'standalone'` as a systemd service (`halite-deploy-web`,
   `halite-id-web`), listening on `127.0.0.1`. Like the Rust services, it gets
   `NoNewPrivileges`, `ProtectSystem=strict`, a dedicated user and `MemoryMax=512M`.
-- **Packaging:** each release ships a tarball with an installer, like the Rust apps.
+- **Packaging:** the app's release tarball (`halite-deploy-vX.Y.Z-linux-<arch>.tar.gz`) gains
+  the Next.js standalone build and its unit. The existing installer sets up both services, so
+  one release and one install still upgrade the whole app, its API and its pages together.
+  Node.js comes from the distribution's packages or is bundled; that's settled in step 1.
 - **Routing:** Cloudflare Tunnel, already in front of both apps, routes by path.
   - **To Rust:** `/api/*`, `/auth/*`, `/healthz`, webhooks, feeds and anything not yet
     migrated.
@@ -171,10 +202,11 @@ Each app runs on the same server as its Rust app, so nothing new is exposed.
 
 Each step ends with the pages in daily use before the next starts.
 
-1. **Foundations:** the `halite-web` repository, `packages/tokens`, `icons`, `config`, `chrome`
-   and the first `ui` components, the session glue (section 5), the CSP and SRI build, CI
-   (type check, lint, unit tests, Playwright with axe, the audit, a bundle-size budget) and
-   the packaging.
+1. **Foundations:**
+   - in halite-common: `web/packages/tokens`, `icons`, `config`, `chrome`, the first `ui`
+     components and the session glue (section 5), released as a halite-common tag;
+   - in halite-deploy: the `web/` app skeleton, the CSP and SRI build, the packaging, and CI
+     (type check, lint, unit tests, Playwright with axe, the audit, a bundle-size budget).
 2. **Halite Deploy, read-only:** the dashboard, projects, a project's page, history, a job and
    its live log, and servers. These are routed to Next.js path by path.
 3. **Halite Deploy, actions:**
@@ -190,9 +222,9 @@ Each step ends with the pages in daily use before the next starts.
 6. **Halite Fleet:** built on Next.js from the start, so it never has Maud pages.
 7. **The Vault website,** after its sync API exists in Halite ID.
 
-Every Rust app gains an OpenAPI document (`utoipa`), and `packages/api` is generated from it.
-CI fails if the generated types differ from the checked-in ones, so the frontend and the API
-can't drift.
+Every Rust app gains an OpenAPI document (`utoipa`). Its `web/lib/api` is generated from that
+document in the same repository. CI fails if the generated types differ from the checked-in
+ones, so the frontend and the API can't drift, and one pull request changes both.
 
 ## 10. Testing and quality gates
 
@@ -207,11 +239,17 @@ can't drift.
   - a JavaScript size budget per route, failing CI when exceeded.
 - Every heavy build and test run goes through the machine's shared queue (`job --`).
 
-## 11. The owner's answers (2026-12-07)
+## 11. The owner's answers
 
+Answered on 2026-12-07:
 1. **Section 5:** Option A, the Rust app keeps the session.
-2. **The repository:** `halite-web`.
+2. **Where the code lives:** each app's frontend in its own repository, next to its backend.
+   This replaces the `halite-web` monorepo answer given earlier the same day.
 3. **The order:** Halite Deploy first, as in section 9.
+4. **The Vault website lives in halite-vault, its own repository** (D109). It runs entirely in
+   the browser, with its own signed releases and spec tests, and it uses Halite ID's vault API
+   only for sync.
+5. **`ensui-dev/halite-web`,** created for the dropped monorepo, is to be deleted, by the owner.
 
 ## 12. What happens to current work
 
