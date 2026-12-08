@@ -7,7 +7,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--halite-space-scale-4);
-  background: var(--halite-color-overlay-scrim);
+  background: color-mix(in srgb, var(--halite-color-overlay-scrim) 55%, transparent);
 }
 
 .modal {
@@ -30,6 +30,12 @@
 
 .title {
   margin: 0;
+}
+
+/* A danger confirmation focuses its question on open, for screen readers; it isn't a control, so
+   it shows no ring. */
+.title:focus {
+  outline: none;
 }
 
 .body p {
@@ -57,6 +63,13 @@
 .error {
   margin: 0;
   color: var(--halite-color-danger);
+}
+
+.reason {
+  margin: 0;
+  max-inline-size: none;
+  color: var(--halite-color-text-muted);
+  text-align: end;
 }
 
 .buttons {

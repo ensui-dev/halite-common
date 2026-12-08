@@ -50,7 +50,6 @@
 
 .mark {
   display: inline-flex;
-  color: var(--halite-color-accent);
 }
 
 /* The app name: label role at 16 px, 650 (design web/components.md, TopBar). */
@@ -207,6 +206,10 @@
   padding: var(--halite-space-scale-2);
   overflow-y: auto;
   outline: none;
+}
+
+.drawerLinks {
+  display: contents;
 }
 
 /* Medium: a rail of icons with short labels; the drawer's button goes away. */

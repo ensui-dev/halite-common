@@ -8,6 +8,11 @@
   color: var(--halite-color-danger-subtle-on);
 }
 
+.calm {
+  background: var(--halite-color-surface-container);
+  color: var(--halite-color-text-default);
+}
+
 .text {
   flex: 1;
 }

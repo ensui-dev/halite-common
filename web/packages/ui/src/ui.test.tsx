@@ -132,6 +132,17 @@ describe("Button", () => {
     expect(html).toContain("disabled");
   });
 
+  it("can leave its reason to a line shown elsewhere, still described by it", () => {
+    const html = renderToString(
+      <Button disabledReason="Tick the box above first." disabledReasonId="reason-1">
+        Deploy v2.0.0
+      </Button>,
+    );
+    expect(html).toContain('aria-describedby="reason-1"');
+    expect(html).not.toContain("Tick the box above first.");
+    expect(html).toContain("disabled");
+  });
+
   it("shows the -ing label while pending", () => {
     const html = renderToString(
       <Button variant="primary" pending pendingLabel="Deploying v1.5.0…">

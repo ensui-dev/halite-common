@@ -26,6 +26,12 @@ body {
   outline-offset: var(--halite-size-focus-offset);
 }
 
+/* Native checkboxes and radios take the app's accent, not the browser's blue. */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--halite-color-accent);
+}
+
 /* Running text stays readable (type.md rule 4). */
 p {
   max-inline-size: 72ch;

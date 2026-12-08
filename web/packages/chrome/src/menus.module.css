@@ -44,9 +44,10 @@
   font-weight: var(--halite-type-label-weight);
 }
 
-/* The skeleton keeps the slot's width so the top bar doesn't move when the account arrives. */
+/* The skeleton keeps the slot's width so the top bar doesn't move when the account arrives:
+   below 840 px the slot is only the avatar and the caret; from 840 px it adds the name and role. */
 .accountSkeleton {
-  inline-size: 10rem;
+  inline-size: calc(var(--halite-size-control-compact) + 32px);
 }
 
 .who {
@@ -153,5 +154,9 @@
 @media (width >= 840px) {
   .who {
     display: flex;
+  }
+
+  .accountSkeleton {
+    inline-size: 10rem;
   }
 }

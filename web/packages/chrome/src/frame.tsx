@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { RouteLink } from "@halite/ui";
 import styles from "./frame.module.css";
 import { NavDrawer } from "./nav-drawer";
 
@@ -22,13 +23,16 @@ export type NavItem = {
   short?: string;
   /** Regular and Fill versions of the same icon: Fill marks where you are (D14 rule 3). */
   icon: { regular: ReactNode; fill: ReactNode };
+  /** A plain `<a>` (a full page load) instead of the app's link component: for a section the app's router doesn't serve yet. */
+  reload?: boolean;
 };
 
 /**
  * One frame for every Halite web app (pattern 12): a skip link, the 52 px top bar, the side
  * navigation (a rail at medium widths, a drawer behind a menu button on compact ones), and main.
  * Everything here is static shell except the account slot and the admin group, which the app
- * passes as `<Suspense>` holes with their own skeletons.
+ * passes as `<Suspense>` holes with their own skeletons. The home link and the navigation render
+ * with the app's link component (`LinkComponentProvider` from `@halite/ui`).
  */
 export function AppFrame({
   app,
@@ -39,10 +43,14 @@ export function AppFrame({
   nav,
   admin,
   current,
+  homeReload = false,
   children,
 }: {
   app: HaliteApp;
-  /** The app's mark (D12), 22–28 px. */
+  /**
+   * The app's mark (D25): 24 × 24 px, from design web/proposals/marks/working/web/<app>-mark.svg,
+   * colours from --halite-mark-tile and --halite-mark-ink.
+   */
   mark: ReactNode;
   /** `AppSwitcher`, or nothing when only this app is installed (D4). */
   switcher?: ReactNode;
@@ -56,6 +64,8 @@ export function AppFrame({
   admin?: ReactNode;
   /** The current path, to mark where you are. */
   current?: string;
+  /** The home link ("/") as a plain `<a>`, when the app's router doesn't serve "/" yet. */
+  homeReload?: boolean;
   children: ReactNode;
 }) {
   const navigation = nav ? <SideNav items={nav} current={current} admin={admin} /> : null;
@@ -67,10 +77,10 @@ export function AppFrame({
       <header className={styles.bar}>
         {navigation ? <NavDrawer label={`${APP_NAMES[app]} navigation`}>{navigation}</NavDrawer> : null}
         {switcher}
-        <a className={styles.home} href="/">
+        <RouteLink className={styles.home} href="/" reload={homeReload}>
           <span className={styles.mark}>{mark}</span>
           <span className={styles.appName}>{APP_NAMES[app]}</span>
-        </a>
+        </RouteLink>
         <div className={styles.search}>{search}</div>
         <div className={styles.account}>{account}</div>
       </header>
@@ -95,11 +105,11 @@ export function SideNav({ items, current, admin }: { items: readonly NavItem[]; 
           const here = current !== undefined && (current === item.href || (item.href !== "/" && current.startsWith(`${item.href}/`)));
           return (
             <li key={item.href}>
-              <a className={styles.navItem} href={item.href} {...(here ? { "aria-current": "page" as const } : {})}>
+              <RouteLink className={styles.navItem} href={item.href} reload={item.reload ?? false} {...(here ? { "aria-current": "page" as const } : {})}>
                 <span className={styles.navIcon}>{here ? item.icon.fill : item.icon.regular}</span>
                 <span className={styles.navLabel}>{item.label}</span>
                 <span className={styles.navShort}>{item.short ?? item.label}</span>
-              </a>
+              </RouteLink>
             </li>
           );
         })}

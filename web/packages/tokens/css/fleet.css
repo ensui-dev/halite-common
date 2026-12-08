@@ -169,6 +169,9 @@
   --halite-type-title-section-size: 1.125rem;
   --halite-type-title-section-line-height: 1.4444;
   --halite-type-title-section-weight: 650;
+  --halite-size-row-web: calc(2 * var(--halite-space-scale-3) + var(--halite-type-title-row-size) * var(--halite-type-title-row-line-height) + var(--halite-space-scale-1) + var(--halite-type-detail-size) * var(--halite-type-detail-line-height));
+  --halite-mark-tile: #007a70;
+  --halite-mark-ink: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -225,6 +228,8 @@
     --halite-color-warning-subtle: #3a270b;
     --halite-color-warning-subtle-on: #f3d392;
     --halite-shadow-overlay: none;
+    --halite-mark-tile: #002622;
+    --halite-mark-ink: #04c5b5;
   }
 }
 
@@ -281,6 +286,8 @@
   --halite-color-warning-subtle: #3a270b;
   --halite-color-warning-subtle-on: #f3d392;
   --halite-shadow-overlay: none;
+  --halite-mark-tile: #002622;
+  --halite-mark-ink: #04c5b5;
 }
 
 @media (prefers-contrast: more) {

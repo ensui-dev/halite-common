@@ -10,6 +10,11 @@ Writes, for each app in the resolver:
   between themes, so the theme blocks hold only those.
 - css/type.css: the type roles as classes (`.title-page`, `.body`, `.mono`…), the same for every app.
 
+Two web-only additions that the design states outside tokens/, written here so a rebuild keeps them:
+- `--halite-size-row-web`, a two-line web row's height, computed from the tokens (WEB_ROW below);
+- `--halite-mark-tile` and `--halite-mark-ink`, the top-bar mark's colours for the apps that have a
+  web mark (MARKS below), light on :root and dark in the dark blocks.
+
 The design workspace has no remote, so CI can't run this: the output is committed, and the design
 commit it came from is written into css/SOURCE. Run it again after a token change and review the
 CSS difference in the pull request.
@@ -24,6 +29,31 @@ import sys
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "packages", "tokens", "css")
 ALIAS = re.compile(r"^\{([^{}]+)\}$")
+
+# A two-line web row (design web/components.md rows; pattern 8): padding space.scale.3 above and
+# below, a title.row line, the space.scale.1 gap and a detail line. 72 px at the default 16 px text
+# size, and it grows with the reader's text size. The Android and iOS row sizes are for the phones only.
+WEB_ROW = ("--halite-size-row-web: calc(2 * var(--halite-space-scale-3)"
+           " + var(--halite-type-title-row-size) * var(--halite-type-title-row-line-height)"
+           " + var(--halite-space-scale-1)"
+           " + var(--halite-type-detail-size) * var(--halite-type-detail-line-height));")
+
+# The top-bar mark's colours (D25), from the design's web/proposals/marks/working/README.md, "Web
+# favicon set": (light tile, light letters), (dark tile, dark letters). More contrast keeps the same
+# pairs. Apps without a web mark yet (projects, desk, dash) get none: their CSS falls back.
+MARKS = {
+    "deploy": (("#007a70", "#ffffff"), ("#002622", "#04c5b5")),
+    "fleet": (("#007a70", "#ffffff"), ("#002622", "#04c5b5")),
+    "id": (("#0050a0", "#ffffff"), ("#102034", "#91c1ff")),
+    "vault": (("#1d565f", "#ffffff"), ("#00252a", "#3ba9ba")),
+}
+
+
+def mark(app, dark):
+    if app not in MARKS:
+        return []
+    tile, ink = MARKS[app][1 if dark else 0]
+    return [f"--halite-mark-tile: {tile};", f"--halite-mark-ink: {ink};"]
 
 
 def main(tokens_dir):
@@ -159,13 +189,13 @@ def main(tokens_dir):
                 raise SystemExit(f"{app}: themes differ in more than colour")
         parts = [
             head,
-            block(":root", ["color-scheme: light;"] + declarations(light)),
+            block(":root", ["color-scheme: light;"] + declarations(light) + [WEB_ROW] + mark(app, False)),
             "",
             "@media (prefers-color-scheme: dark) {",
-            block(':root:not([data-theme="light"])', ["color-scheme: dark;"] + declarations(dark, True) + no_shadows(dark), "  "),
+            block(':root:not([data-theme="light"])', ["color-scheme: dark;"] + declarations(dark, True) + no_shadows(dark) + mark(app, True), "  "),
             "}",
             "",
-            block(':root[data-theme="dark"]', ["color-scheme: dark;"] + declarations(dark, True) + no_shadows(dark)),
+            block(':root[data-theme="dark"]', ["color-scheme: dark;"] + declarations(dark, True) + no_shadows(dark) + mark(app, True)),
             "",
             "@media (prefers-contrast: more) {",
             block(":root", declarations(light_hc, True), "  "),

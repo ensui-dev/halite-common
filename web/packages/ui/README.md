@@ -17,6 +17,26 @@ import { Button, Status } from "@halite/ui";
 <Status kind="succeeded" word="Succeeded" detail="Took 42 s. vclubroom-prod is running v1.5.0." />
 ```
 
+**Links without page loads:** `Link`, `PageHeader`'s back link and `RouteLink` (and
+`@halite/chrome`'s navigation and home link) render with the component an app sets once with
+`LinkComponentProvider`, Next's `next/link` for a Next.js app; without it they're plain `<a>`s.
+halite-common doesn't depend on Next. The provider takes a component, which a server component
+can't pass, so the app wraps it in a small client component of its own:
+
+```tsx
+"use client";
+import NextLink from "next/link";
+import { LinkComponentProvider } from "@halite/ui";
+
+export function Links({ children }: { children: React.ReactNode }) {
+  return <LinkComponentProvider component={NextLink}>{children}</LinkComponentProvider>;
+}
+```
+
+A link to a page the app's router doesn't serve (an old server-rendered page, a sign-out route)
+takes `reload`: a plain `<a>`, a full page load. `Link`'s `external` is also a plain `<a>`, opening
+another site in a new tab.
+
 Rules every component keeps:
 - No `style` attributes and no raw colours or sizes: CSS Modules reading `--halite-…` tokens (lint
   rules check it).
