@@ -1,6 +1,6 @@
 {
   "name": "@halite/ui",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "Halite's web components, built from the design patterns on React Aria Components.",
   "license": "MIT",
@@ -13,7 +13,7 @@
     "react-aria-components": "1.23.0"
   },
   "peerDependencies": {
-    "@halite/icons": "0.7.0",
+    "@halite/icons": "0.8.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

@@ -531,7 +531,7 @@ dependencies = [
 
 [[package]]
 name = "halite-audit"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "halite-db",
  "sqlx",
@@ -541,7 +541,7 @@ dependencies = [
 
 [[package]]
 name = "halite-auth"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "argon2",
  "ring",
@@ -549,7 +549,7 @@ dependencies = [
 
 [[package]]
 name = "halite-changelog"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "regex",
  "ring",
@@ -565,7 +565,7 @@ dependencies = [
 
 [[package]]
 name = "halite-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -573,7 +573,7 @@ dependencies = [
 
 [[package]]
 name = "halite-db"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ring",
  "rustix",
@@ -586,7 +586,7 @@ dependencies = [
 
 [[package]]
 name = "halite-oidc"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "bytes",
  "http",
@@ -603,7 +603,7 @@ dependencies = [
 
 [[package]]
 name = "halite-ui"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "axum",
  "maud",

@@ -27,7 +27,7 @@ More crates (`halite-events`) arrive as the apps need them. Apps depend on a tag
 
 ```jsonc
 // an app's web/package.json
-"@halite/tokens": "github:ensui-dev/halite-common#v0.7.0&path:web/packages/tokens"
+"@halite/tokens": "github:ensui-dev/halite-common#v0.8.0&path:web/packages/tokens"
 ```
 
 **Documentation:** [docs-halite](https://github.com/ensui-dev/docs-halite) — [shared crates](https://github.com/ensui-dev/docs-halite/blob/main/common/README.md), [suite vision](https://github.com/ensui-dev/docs-halite/blob/main/suite/vision.md).
