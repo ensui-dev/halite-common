@@ -22,4 +22,6 @@ The theme (C.12): System, Light or Dark, stored on this device under `halite-the
 ```
 
 The account slot and the Admin group are holes: everything else in the frame is static shell.
-The app marks aren't designed yet (D12); until they are, an app passes its own placeholder.
+`mark` is the app's mark (D25): 24 × 24 px, from design `web/proposals/marks/working/web/<app>-mark.svg`,
+inlined, with its colours from `--halite-mark-tile` and `--halite-mark-ink` (set by the app's
+`@halite/tokens` stylesheet). The frame doesn't tint it.

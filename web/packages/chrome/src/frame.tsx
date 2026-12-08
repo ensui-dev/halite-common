@@ -42,7 +42,10 @@ export function AppFrame({
   children,
 }: {
   app: HaliteApp;
-  /** The app's mark (D12), 22–28 px. */
+  /**
+   * The app's mark (D25): 24 × 24 px, from design web/proposals/marks/working/web/<app>-mark.svg,
+   * colours from --halite-mark-tile and --halite-mark-ink.
+   */
   mark: ReactNode;
   /** `AppSwitcher`, or nothing when only this app is installed (D4). */
   switcher?: ReactNode;

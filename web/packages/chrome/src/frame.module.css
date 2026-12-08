@@ -50,7 +50,6 @@
 
 .mark {
   display: inline-flex;
-  color: var(--halite-color-accent);
 }
 
 /* The app name: label role at 16 px, 650 (design web/components.md, TopBar). */
