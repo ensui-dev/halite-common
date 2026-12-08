@@ -16,7 +16,7 @@ function page(current: string) {
       app="deploy"
       mark={<span>M</span>}
       switcher={<AppSwitcher current="deploy" apps={[{ app: "id", href: "https://id.halite.sh/" }, { app: "deploy", href: "/" }]} />}
-      account={<AccountSlot name="mario-f" role="Your role: admin" accountHref="/account" signOutHref="/auth/sign-out" />}
+      account={<AccountSlot name="lee-m" role="Your role: admin" accountHref="/account" signOutHref="/auth/sign-out" />}
       nav={nav}
       admin={<AdminNav items={[{ href: "/admin/audit", label: "Audit log", icon }]} current={current} />}
       current={current}
@@ -36,7 +36,7 @@ describe("AppFrame", () => {
   });
 
   it("names the account button by what it shows, for voice control (WCAG 2.5.3)", () => {
-    const button = /<button[^>]*>(?:(?!<\/button>).)*mario-f(?:(?!<\/button>).)*<\/button>/s.exec(page("/projects/shop"))?.[0] ?? "";
+    const button = /<button[^>]*>(?:(?!<\/button>).)*lee-m(?:(?!<\/button>).)*<\/button>/s.exec(page("/projects/shop"))?.[0] ?? "";
     expect(button).toContain("Your role: admin");
     expect(button).not.toContain("aria-label");
   });

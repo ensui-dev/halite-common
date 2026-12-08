@@ -89,21 +89,21 @@ mod tests {
         let mut l = Limiter::new();
         let t = Instant::now();
         for _ in 1..FREE_FAILURES {
-            assert_eq!(l.failure("mario", t), None);
-            assert!(l.check("mario", t).is_ok());
+            assert_eq!(l.failure("lee", t), None);
+            assert!(l.check("lee", t).is_ok());
         }
-        assert_eq!(l.failure("mario", t), Some(Duration::from_mins(1)));
-        assert_eq!(l.check("mario", t), Err(Duration::from_mins(1)));
-        assert!(l.check("mario", t + Duration::from_secs(61)).is_ok(), "lock expires");
-        assert_eq!(l.failure("mario", t), Some(Duration::from_mins(2)));
-        assert_eq!(l.failure("mario", t), Some(Duration::from_mins(4)));
+        assert_eq!(l.failure("lee", t), Some(Duration::from_mins(1)));
+        assert_eq!(l.check("lee", t), Err(Duration::from_mins(1)));
+        assert!(l.check("lee", t + Duration::from_secs(61)).is_ok(), "lock expires");
+        assert_eq!(l.failure("lee", t), Some(Duration::from_mins(2)));
+        assert_eq!(l.failure("lee", t), Some(Duration::from_mins(4)));
         for _ in 0..20 {
-            l.failure("mario", t);
+            l.failure("lee", t);
         }
-        assert_eq!(l.check("mario", t), Err(Duration::from_hours(1)), "capped");
+        assert_eq!(l.check("lee", t), Err(Duration::from_hours(1)), "capped");
         assert!(l.check("other", t).is_ok(), "keys are independent");
-        l.success("mario");
-        assert!(l.check("mario", t).is_ok());
+        l.success("lee");
+        assert!(l.check("lee", t).is_ok());
         assert!(l.is_empty());
     }
 }

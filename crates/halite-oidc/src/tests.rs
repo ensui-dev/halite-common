@@ -112,7 +112,7 @@ fn claims(nonce: &str) -> Value {
     let now = now();
     json!({
         "iss": ISSUER, "aud": CLIENT, "sub": "42", "iat": now, "exp": now + 600, "auth_time": now - 5,
-        "nonce": nonce, "preferred_username": "mario-f", "name": "Mario F", "email": "m@example.net",
+        "nonce": nonce, "preferred_username": "lee-m", "name": "Lee M", "email": "l@example.net",
         "email_verified": true, "roles": ["deployer"], "amr": ["pwd", "otp", "mfa"],
     })
 }
@@ -150,10 +150,7 @@ async fn a_sign_in_round_trip_gives_a_verified_identity() {
 
     answer(&c, &key.token(&claims(&pending.nonce)));
     let who = c.finish(&pending, &pending.state, "hac_code/1").await.unwrap();
-    assert_eq!(
-        (who.subject.as_str(), who.login.as_deref(), who.email_verified),
-        ("42", Some("mario-f"), true)
-    );
+    assert_eq!((who.subject.as_str(), who.login.as_deref(), who.email_verified), ("42", Some("lee-m"), true));
     assert_eq!(who.roles, vec!["deployer".to_owned()]);
     assert!(who.used_second_factor());
     let posts = c.http.posts.lock().unwrap();
@@ -303,7 +300,7 @@ fn access_claims() -> Value {
     let now = now();
     json!({
         "iss": ISSUER, "aud": API, "sub": "42", "client_id": "halite-app", "iat": now, "exp": now + 600,
-        "jti": "abc", "scope": "openid profile", "preferred_username": "mario-f", "roles": ["deployer"],
+        "jti": "abc", "scope": "openid profile", "preferred_username": "lee-m", "roles": ["deployer"],
         "amr": ["pwd", "otp", "mfa"], "auth_time": now - 30,
     })
 }
@@ -319,7 +316,7 @@ async fn an_api_accepts_its_access_tokens() {
     let at = c.verify_access_token(&access_token(&key, &access_claims()), API).await.unwrap();
     assert_eq!(
         (at.subject.as_str(), at.login.as_deref(), at.client_id.as_str(), at.jti.as_str()),
-        ("42", Some("mario-f"), "halite-app", "abc")
+        ("42", Some("lee-m"), "halite-app", "abc")
     );
     assert_eq!(at.roles, vec!["deployer".to_owned()]);
     assert!(at.used_second_factor());

@@ -3,13 +3,13 @@ import { initials } from "./initials";
 
 describe("initials", () => {
   it("takes the first and last words of a name", () => {
-    expect(initials("Mario Ferreira", "mario-f")).toBe("MF");
+    expect(initials("Lee Moreau", "lee-m")).toBe("LM");
     expect(initials("Ana Maria da Silva", "ana")).toBe("AS");
     expect(initials("  Dee  ", "dee")).toBe("D");
   });
 
   it("takes one character from a login, without splitting it", () => {
-    expect(initials(undefined, "mario-f")).toBe("M");
+    expect(initials(undefined, "lee-m")).toBe("L");
     expect(initials("", "ops-bot")).toBe("O");
     expect(initials(undefined, "dee.x_y")).toBe("D");
   });
