@@ -311,6 +311,7 @@ pub fn ago(unix: Option<i64>, now: i64) -> Markup {
         0..60 => format!("{secs} s ago"),
         60..3600 => format!("{} min ago", secs / 60),
         3600..86_400 => format!("{} h ago", secs / 3600),
+        86_400..172_800 => "yesterday".to_owned(),
         _ => format!("{} days ago", secs / 86_400),
     };
     html! { time datetime=(t.to_string()) title=(format!("Unix time {t}")) { (text) } }
@@ -390,5 +391,7 @@ mod tests {
             r#"<time datetime="100" title="Unix time 100">30 s ago</time>"#
         );
         assert!(ago(None, 0).into_string().contains("never"));
+        assert!(ago(Some(0), 90_000).into_string().contains(">yesterday<"), "not \"1 days ago\"");
+        assert!(ago(Some(0), 172_800).into_string().contains(">2 days ago<"));
     }
 }
