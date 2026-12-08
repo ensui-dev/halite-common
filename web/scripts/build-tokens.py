@@ -12,8 +12,8 @@ Writes, for each app in the resolver:
 
 Two web-only additions that the design states outside tokens/, written here so a rebuild keeps them:
 - `--halite-size-row-web`, a two-line web row's height, computed from the tokens (WEB_ROW below);
-- `--halite-mark-tile` and `--halite-mark-ink`, the top-bar mark's colours for the apps that have a
-  web mark (MARKS below), light on :root and dark in the dark blocks.
+- `--halite-mark-ink`, the top-bar mark's one colour for the apps that have a working mark (MARKS
+  below), light on :root and dark in the dark blocks; more contrast takes the app's stronger accent.
 
 The design workspace has no remote, so CI can't run this: the output is committed, and the design
 commit it came from is written into css/SOURCE. Run it again after a token change and review the
@@ -38,22 +38,30 @@ WEB_ROW = ("--halite-size-row-web: calc(2 * var(--halite-space-scale-3)"
            " + var(--halite-space-scale-1)"
            " + var(--halite-type-detail-size) * var(--halite-type-detail-line-height));")
 
-# The top-bar mark's colours (D25), from the design's web/proposals/marks/working/README.md, "Web
-# favicon set": (light tile, light letters), (dark tile, dark letters). More contrast keeps the same
-# pairs. Apps without a web mark yet (projects, desk, dash) get none: their CSS falls back.
+# The top-bar mark's colour (D25, amended 2026-12-08), from the design's
+# web/proposals/marks/working/README.md, "Mark colours for halite-common": the salt cube's small
+# drawing is one colour, (light, dark). More contrast keeps the same values. Apps without a working
+# mark yet (projects, desk, dash) get none: their CSS falls back.
 MARKS = {
-    "deploy": (("#007a70", "#ffffff"), ("#002622", "#04c5b5")),
-    "fleet": (("#007a70", "#ffffff"), ("#002622", "#04c5b5")),
-    "id": (("#0050a0", "#ffffff"), ("#102034", "#91c1ff")),
-    "vault": (("#1d565f", "#ffffff"), ("#00252a", "#3ba9ba")),
+    "deploy": ("#007a70", "#04c5b5"),
+    "fleet": ("#007a70", "#04c5b5"),
+    "id": ("#0050a0", "#91c1ff"),
+    "vault": ("#1d565f", "#3ba9ba"),
 }
 
 
 def mark(app, dark):
     if app not in MARKS:
         return []
-    tile, ink = MARKS[app][1 if dark else 0]
-    return [f"--halite-mark-tile: {tile};", f"--halite-mark-ink: {ink};"]
+    return [f"--halite-mark-ink: {MARKS[app][1 if dark else 0]};"]
+
+
+def mark_more_contrast(app):
+    """More contrast (D14) makes the mark stronger, like everything else: it takes the app's
+    more-contrast accent, which is further from the page than the mark's own colour."""
+    if app not in MARKS:
+        return []
+    return ["--halite-mark-ink: var(--halite-color-accent);"]
 
 
 def main(tokens_dir):
@@ -198,13 +206,13 @@ def main(tokens_dir):
             block(':root[data-theme="dark"]', ["color-scheme: dark;"] + declarations(dark, True) + no_shadows(dark) + mark(app, True)),
             "",
             "@media (prefers-contrast: more) {",
-            block(":root", declarations(light_hc, True), "  "),
+            block(":root", declarations(light_hc, True) + mark_more_contrast(app), "  "),
             "",
             "  @media (prefers-color-scheme: dark) {",
-            block(':root:not([data-theme="light"])', declarations(dark_hc, True), "    "),
+            block(':root:not([data-theme="light"])', declarations(dark_hc, True) + mark_more_contrast(app), "    "),
             "  }",
             "",
-            block(':root[data-theme="dark"]', declarations(dark_hc, True), "  "),
+            block(':root[data-theme="dark"]', declarations(dark_hc, True) + mark_more_contrast(app), "  "),
             "}",
         ]
         with open(os.path.join(OUT, f"{app}.css"), "w", encoding="utf-8") as f:

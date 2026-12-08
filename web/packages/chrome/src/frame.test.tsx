@@ -105,3 +105,49 @@ describe("AppFrame's links", () => {
     expect(page("/")).not.toContain("data-client");
   });
 });
+
+describe("AccountSlot", () => {
+  it("signs out through a page or through an action, never both or neither", () => {
+    const action = async () => {};
+    expect(renderToString(<AccountSlot name="lee-m" accountHref="/account" onSignOut={action} />)).toContain("lee-m");
+    expect(renderToString(<AccountSlot name="lee-m" accountHref="/account" signOutHref="/auth/sign-out" />)).toContain("lee-m");
+    // @ts-expect-error: one way to sign out, not two.
+    void (<AccountSlot name="lee-m" accountHref="/account" signOutHref="/auth/sign-out" onSignOut={action} />);
+    // @ts-expect-error: Sign out has to do something.
+    void (<AccountSlot name="lee-m" accountHref="/account" />);
+  });
+});
+
+describe("AccountSlot when the account didn't load", () => {
+  const failed = () => renderToString(<AccountSlot state="failed" accountHref="/account" signOutHref="/auth/sign-out" />);
+  const button = (html: string) => /<button[^>]*>(?:(?!<\/button>).)*<\/button>/s.exec(html)?.[0] ?? "";
+
+  it("names the button in full, with the caption inside the name (WCAG 2.5.3)", () => {
+    expect(button(failed())).toMatch(/^<button[^>]*aria-label="Account menu. Your account didn&#x27;t load."/);
+  });
+
+  it("shows the caption in detail size, muted, and the person glyph in the avatar", () => {
+    const b = button(failed());
+    expect(b).toMatch(/<span class="[^"]*failedCaption[^"]* detail">Your account didn&#x27;t load<\/span>/);
+    expect(b).toMatch(/<span class="[^"]*avatarFailed[^"]*" aria-hidden="true"><svg[^>]*>/);
+    expect(b).toContain("M128,24A104,104,0,1,0,232,128"); // Phosphor user-circle, regular
+  });
+
+  it("shows no role, no name and no announcement", () => {
+    const html = failed();
+    expect(html).not.toContain("Your role");
+    expect(html).not.toMatch(/role="(status|alert)"|aria-live/);
+    expect(button(html)).not.toMatch(/caption/);
+  });
+
+  it("needs no name when failed, but still one way to sign out", () => {
+    expect(renderToString(<AccountSlot state="failed" accountHref="/account" onSignOut={async () => {}} />)).toContain("Account menu.");
+    // @ts-expect-error: a signed-in slot needs the login.
+    void (<AccountSlot accountHref="/account" signOutHref="/auth/sign-out" />);
+    // @ts-expect-error: a slot that didn't load has no role to show.
+    void (<AccountSlot state="failed" role="Your role: admin" accountHref="/account" signOutHref="/auth/sign-out" />);
+    // @ts-expect-error: Sign out has to do something, loaded or not.
+    void (<AccountSlot state="failed" accountHref="/account" />);
+    expect(renderToString(<AccountSlot state="signed-in" name="lee-m" accountHref="/account" signOutHref="/auth/sign-out" />)).toContain("lee-m");
+  });
+});

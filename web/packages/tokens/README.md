@@ -35,10 +35,11 @@ tokens, so 72 px at the
 default text size, growing with the reader's text size. Use it for row skeletons and row minimums
 on the web; `--halite-size-row-android-*` and `--halite-size-row-ios` are for the phones only.
 
-**`--halite-mark-tile`, `--halite-mark-ink`:** the colours of the app's top-bar mark (D25), the
-24 × 24 px `<app>-mark.svg` from the design's `web/proposals/marks/working/web/`, inlined, which
-fills its tile and letters from these two variables. They're set beside the theme, so the mark
-follows the theme menu (`data-theme`) as well as the system. More contrast keeps the same pairs.
+**`--halite-mark-ink`:** the colour of the app's top-bar mark (D25, the salt cube, 2026-12-08),
+the 24 × 24 px `<app>-mark.svg` from the design's `web/proposals/marks/working/web/`, inlined,
+which draws in this one variable. It's set beside the theme, so the mark follows the theme menu
+(`data-theme`) as well as the system. More contrast makes it stronger: it takes the app's more-contrast accent (D14). `--halite-mark-tile` and
+`--halite-mark-edge` are gone with the letter tiles.
 
 | App | Light tile / letters | Dark tile / letters |
 |---|---|---|

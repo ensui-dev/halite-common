@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { apiRequest, checkSettings, FRONTEND_SECRET_HEADER, type ApiSettings } from "./api";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { API_TIMEOUT_MS, apiRequest, checkSettings, FRONTEND_SECRET_HEADER, type ApiSettings } from "./api";
 
 const settings: ApiSettings = { baseUrl: "http://127.0.0.1:8080", secret: "s".repeat(32), cookieName: "__Host-halite" };
 
@@ -88,5 +88,69 @@ describe("apiRequest", () => {
     expect(h["Idempotency-Key"]).toBe("k1");
     expect(calls[0]!.init.body).toBe('{"a":1}');
     expect(r).toEqual({ ok: true, status: 304, data: undefined, etag: '"v1"' });
+  });
+
+  describe("time limit", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    // Answers after `ms`, unless the request's signal gives up first (as a real fetch does).
+    const slowFetch = (ms: number, respond: () => Response = () => json(200, { id: "me" })) =>
+      ((_url: string, init: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          const timer = setTimeout(() => resolve(respond()), ms);
+          init.signal?.addEventListener("abort", () => {
+            clearTimeout(timer);
+            reject(init.signal!.reason);
+          });
+        })) as unknown as typeof fetch;
+
+    it("reports an answer slower than the call's own limit as unreachable", async () => {
+      const started = Date.now();
+      const r = await apiRequest(settings, "abc", "GET", "/api/v1/me", { timeoutMs: 50, fetch: slowFetch(2_000) });
+      expect(r).toEqual({ ok: false, problem: { kind: "unreachable", status: 0 } });
+      expect(Date.now() - started).toBeLessThan(1_500);
+    });
+
+    it("counts a body that stops arriving against the limit too", async () => {
+      // Headers arrive, then half the body, then nothing; a real fetch errors the body on abort.
+      const f = ((_url: string, init: RequestInit) => {
+        const body = new ReadableStream<Uint8Array>({
+          start(c) {
+            c.enqueue(new TextEncoder().encode('{"id":'));
+            init.signal?.addEventListener("abort", () => c.error(init.signal!.reason));
+          },
+        });
+        return Promise.resolve(new Response(body, { status: 200 }));
+      }) as unknown as typeof fetch;
+      expect(await apiRequest(settings, "abc", "GET", "/api/v1/me", { timeoutMs: 50, fetch: f })).toEqual({
+        ok: false,
+        problem: { kind: "unreachable", status: 0 },
+      });
+    });
+
+    it("lets an answer inside the limit through", async () => {
+      const r = await apiRequest(settings, "abc", "GET", "/api/v1/me", { timeoutMs: 1_000, fetch: slowFetch(10) });
+      expect(r).toEqual({ ok: true, status: 200, data: { id: "me" } });
+    });
+
+    it("waits 20 s by default, and the option changes only its own call", async () => {
+      expect(API_TIMEOUT_MS).toBe(20_000);
+      const timeout = vi.spyOn(AbortSignal, "timeout");
+      const { f } = fakeFetch(() => json(200, {}));
+      await apiRequest(settings, "abc", "GET", "/api/v1/servers", { fetch: f });
+      await apiRequest(settings, "abc", "GET", "/api/v1/me", { timeoutMs: 2_000, fetch: f });
+      await apiRequest(settings, "abc", "GET", "/api/v1/servers", { fetch: f });
+      expect(timeout.mock.calls).toEqual([[20_000], [2_000], [20_000]]);
+    });
+
+    it("refuses a limit that isn't a positive whole number of milliseconds", async () => {
+      const { f, calls } = fakeFetch(() => json(200, {}));
+      for (const bad of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        await expect(apiRequest(settings, "abc", "GET", "/api/v1/me", { timeoutMs: bad, fetch: f }), String(bad)).rejects.toThrow(RangeError);
+      }
+      expect(calls).toHaveLength(0);
+    });
   });
 });

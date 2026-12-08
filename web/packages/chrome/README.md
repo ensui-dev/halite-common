@@ -27,7 +27,21 @@ reload the frame; a `NavItem` with `reload: true` (or `homeReload` on `AppFrame`
 `<a>`. With client-side navigation the app passes `current` from its router (`usePathname()`), so
 the marked section follows. Following a link closes the compact drawer.
 
+The account slot has three states: loading (`AccountSkeleton`, the `Suspense` fallback), signed in
+(`name`, optional `displayName` and `role`), and didn't load (`state="failed"`, no name or role)
+when the app can't read the account. The failed slot shows the person glyph and, from 840 px, "Your
+account didn't load"; its button is named "Account menu. Your account didn't load."; its menu keeps
+Your account, Theme and Sign out. It announces nothing, since the page's error panel says what
+failed, and the app leaves the Admin group out until the role is known.
+
+```tsx
+const me = await api<Me>("GET", "/api/v1/me", { timeoutMs: 2_000 });
+return me.ok
+  ? <AccountSlot name={me.data.login} role={roleLine(me.data)} accountHref="/account" onSignOut={signOut} />
+  : <AccountSlot state="failed" accountHref="/account" onSignOut={signOut} />;
+```
+
 The account slot and the Admin group are holes: everything else in the frame is static shell.
 `mark` is the app's mark (D25): 24 × 24 px, from design `web/proposals/marks/working/web/<app>-mark.svg`,
-inlined, with its colours from `--halite-mark-tile` and `--halite-mark-ink` (set by the app's
+inlined: the salt cube's small drawing in one colour, `--halite-mark-ink` (set by the app's
 `@halite/tokens` stylesheet). The frame doesn't tint it.

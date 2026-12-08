@@ -21,7 +21,6 @@
 }
 
 .glyph {
-  position: relative;
   display: inline-flex;
 }
 
@@ -49,16 +48,32 @@
   color: var(--halite-color-text-muted);
 }
 
-/* Running: a rotating arc over the half-filled circle, only when motion is allowed. */
+/* Running: the arc (drawn inside the glyph's box, status.tsx) turns, only when motion is allowed.
+   With reduced motion it's hidden and the half-filled disc is drawn full size. */
+.arc {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .glyph.running::after {
-    content: "";
-    position: absolute;
-    inset: -0.15em;
-    border: 0.1em solid transparent;
-    border-block-start-color: currentColor;
-    border-radius: var(--halite-radius-full);
+  .arc {
     animation: turn 1200ms linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arc {
+    display: none;
+  }
+
+  .disc {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .arc circle {
+    stroke: CanvasText;
   }
 }
 
