@@ -49,7 +49,7 @@ export function AppFrame({
   app: HaliteApp;
   /**
    * The app's mark (D25): 24 × 24 px, from design web/proposals/marks/working/web/<app>-mark.svg,
-   * colours from --halite-mark-tile and --halite-mark-ink.
+   * the salt cube's small drawing in one colour, --halite-mark-ink.
    */
   mark: ReactNode;
   /** `AppSwitcher`, or nothing when only this app is installed (D4). */

@@ -43,5 +43,5 @@ return me.ok
 
 The account slot and the Admin group are holes: everything else in the frame is static shell.
 `mark` is the app's mark (D25): 24 × 24 px, from design `web/proposals/marks/working/web/<app>-mark.svg`,
-inlined, with its colours from `--halite-mark-tile` and `--halite-mark-ink` (set by the app's
+inlined: the salt cube's small drawing in one colour, `--halite-mark-ink` (set by the app's
 `@halite/tokens` stylesheet). The frame doesn't tint it.
