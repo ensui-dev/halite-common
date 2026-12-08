@@ -94,7 +94,7 @@ export function AccountSlot({ accountHref, ...rest }: Who & { accountHref: strin
       {failed ? (
         // Named in full, since below 840 px the caption is hidden and the glyph says nothing; the
         // name contains the caption, so voice control can still say what it sees (WCAG 2.5.3).
-        <Button className={cx(styles.account)} aria-label={FAILED_NAME}>
+        <Button className={cx(styles.account, styles.accountFailed)} aria-label={FAILED_NAME}>
           <span className={cx(styles.avatar, styles.avatarFailed)} aria-hidden="true">
             <UserCircleIcon size="default" />
           </span>

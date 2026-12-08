@@ -72,6 +72,12 @@
   color: var(--halite-color-text-muted);
 }
 
+/* The failed slot is wider than the skeleton; it's anchored right, so only its left edge moves
+   when the account settles. Capped so the caption never wraps, and never truncated. */
+.accountFailed {
+  max-inline-size: 16rem;
+}
+
 .failedCaption {
   color: var(--halite-color-text-muted);
   white-space: nowrap;
