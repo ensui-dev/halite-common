@@ -208,6 +208,10 @@
   outline: none;
 }
 
+.drawerLinks {
+  display: contents;
+}
+
 /* Medium: a rail of icons with short labels; the drawer's button goes away. */
 @media (width >= 600px) {
   .frame {

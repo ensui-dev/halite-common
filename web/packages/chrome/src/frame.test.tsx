@@ -1,4 +1,5 @@
 import { renderToString } from "react-dom/server";
+import { LinkComponentProvider, type LinkComponentProps } from "@halite/ui";
 import { describe, expect, it } from "vitest";
 import { STYLE_ATTRIBUTES } from "../../ui/src/style-attributes";
 import { AccountSkeleton, AccountSlot, AdminNav, AppFrame, AppSwitcher, type NavItem } from "./index";
@@ -70,5 +71,37 @@ describe("AppFrame", () => {
 describe("AppSwitcher", () => {
   it("is hidden when only one app is installed (D4)", () => {
     expect(renderToString(<AppSwitcher current="deploy" apps={[{ app: "deploy", href: "/" }]} />)).toBe("");
+  });
+});
+
+describe("AppFrame's links", () => {
+  function ClientLink({ children, ...props }: LinkComponentProps) {
+    return (
+      <a data-client="" {...props}>
+        {children}
+      </a>
+    );
+  }
+
+  it("render with the app's link component, except the ones marked reload", () => {
+    const html = renderToString(
+      <LinkComponentProvider component={ClientLink}>
+        <AppFrame app="deploy" mark={<span>M</span>} account={<AccountSkeleton />} nav={[...nav, { href: "/old", label: "Old page", icon, reload: true }]} current="/projects">
+          <p>Content</p>
+        </AppFrame>
+      </LinkComponentProvider>,
+    );
+    const links = [...html.matchAll(/<a [^>]*>/g)].map((m) => m[0]);
+    const home = /<a([^>]*)><span[^>]*><span>M<\/span>/.exec(html)?.[1];
+    expect(links.filter((a) => a.includes('href="/projects"')).every((a) => a.includes("data-client"))).toBe(true);
+    expect(links.filter((a) => a.includes('href="/projects"'))).not.toHaveLength(0);
+    expect(links.filter((a) => a.includes('href="/old"'))).not.toHaveLength(0);
+    expect(links.filter((a) => a.includes('href="/old"')).some((a) => a.includes("data-client"))).toBe(false);
+    expect(home).toContain("data-client");
+    expect(links.find((a) => a.includes('href="#main"'))).not.toContain("data-client");
+  });
+
+  it("are plain links without a provider", () => {
+    expect(page("/")).not.toContain("data-client");
   });
 });

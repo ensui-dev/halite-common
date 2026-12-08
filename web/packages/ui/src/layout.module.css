@@ -39,6 +39,10 @@
   gap: var(--halite-space-inline);
 }
 
+.meta {
+  min-inline-size: 0;
+}
+
 .freshness {
   color: var(--halite-color-text-muted);
 }

@@ -6,7 +6,10 @@ import { Button, Dialog, DialogTrigger, Modal, ModalOverlay } from "react-aria-c
 import { cx } from "./cx";
 import styles from "./frame.module.css";
 
-/** Compact widths: a menu button in the top bar opens the navigation as a drawer (pattern 12). */
+/**
+ * Compact widths: a menu button in the top bar opens the navigation as a drawer (pattern 12).
+ * Following a link closes it, since a client-side navigation leaves the frame (and the drawer) in place.
+ */
 export function NavDrawer({ label, children }: { label: string; children: ReactNode }) {
   return (
     <DialogTrigger>
@@ -21,7 +24,14 @@ export function NavDrawer({ label, children }: { label: string; children: ReactN
                 <Button className={cx(styles.menuButton)} onPress={close} aria-label="Close navigation">
                   <XIcon size="nav" />
                 </Button>
-                {children}
+                <div
+                  className={cx(styles.drawerLinks)}
+                  onClick={(e) => {
+                    if (e.target instanceof Element && e.target.closest("a[href]")) close();
+                  }}
+                >
+                  {children}
+                </div>
               </>
             )}
           </Dialog>
