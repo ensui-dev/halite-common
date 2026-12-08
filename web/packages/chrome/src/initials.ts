@@ -7,7 +7,7 @@ function firstCharacter(word: string): string {
 
 /**
  * The avatar's letters (components.md, AccountSlot). With a person's name: the first character
- * of the first word and of the last word ("Mario Ferreira" → "MF", "Dee" → "D"). With only a
+ * of the first word and of the last word ("Lee Moreau" → "LM", "Dee" → "D"). With only a
  * login: its first character ("ops-bot" → "O"), never split on - . _, since a login's parts
  * aren't names. Whole characters (graphemes), so accented and non-Latin names keep theirs.
  */

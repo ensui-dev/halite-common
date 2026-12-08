@@ -333,7 +333,7 @@ mod tests {
             app: "Halite Test",
             nav,
             admin_nav: admin,
-            login: "mario-f",
+            login: "lee-m",
             role: "admin",
             account: NavItem { href: "/account", label: "Your account", icon: icon::ACCOUNT, current: false },
             csrf: "abc123",
@@ -374,7 +374,7 @@ mod tests {
 
     #[test]
     fn qr_is_inline_svg_without_styles_or_scripts() {
-        let m = qr("otpauth://totp/Halite:mario-f?secret=ABCDEFGHIJKLMNOP&issuer=Halite").into_string();
+        let m = qr("otpauth://totp/Halite:lee-m?secret=ABCDEFGHIJKLMNOP&issuer=Halite").into_string();
         assert!(
             m.starts_with(r#"<div class="qr""#)
                 && m.contains("<svg")

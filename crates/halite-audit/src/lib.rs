@@ -308,7 +308,7 @@ mod tests {
         record(
             pool,
             Event {
-                actor: "mario-f",
+                actor: "lee-m",
                 action: "signin.password",
                 target: None,
                 outcome: Outcome::Denied,
@@ -321,7 +321,7 @@ mod tests {
         assert_eq!(all.len(), 1);
         assert_eq!(
             (all[0].actor.as_str(), all[0].action.as_str(), all[0].outcome.as_str()),
-            ("mario-f", "signin.password", "denied")
+            ("lee-m", "signin.password", "denied")
         );
         assert_eq!(all[0].detail.as_deref().map(str::len), Some(500));
         for sql in [
