@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { apiRequest, checkSettings, type ApiResult, type ApiSettings } from "./api";
+import { apiRequest, checkSettings, type ApiCallOptions, type ApiResult, type ApiSettings } from "./api";
 
 let settings: ApiSettings | undefined;
 
@@ -20,12 +20,13 @@ export function apiSettings(): ApiSettings {
 /**
  * Calls the app's API as the person making this request (Server Components and Server Functions
  * only). Reading the cookie makes the calling component dynamic, so it belongs inside a
- * `<Suspense>` hole, never in the static shell.
+ * `<Suspense>` hole, never in the static shell. `timeoutMs` shortens (or lengthens) this call's
+ * limit; the default is `API_TIMEOUT_MS`, 20 s.
  */
 export async function api<T>(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
-  options: { body?: unknown; ifNoneMatch?: string; idempotencyKey?: string } = {},
+  options: ApiCallOptions = {},
 ): Promise<ApiResult<T>> {
   // Cookies first: during a build's prerender this is where Next.js stops and marks the
   // component dynamic. Checking the settings first would throw there instead, since a build

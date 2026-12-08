@@ -12,8 +12,24 @@
 /** The header carrying the frontend's shared secret. The Rust app refuses session-cookie API calls without it. */
 export const FRONTEND_SECRET_HEADER = "Halite-Frontend-Secret";
 
-/** How long to wait for the Rust app (pattern 4's "didn't answer in 20 s"). */
+/** How long to wait for the Rust app by default (pattern 4's "didn't answer in 20 s"). Override per call with `timeoutMs`. */
 export const API_TIMEOUT_MS = 20_000;
+
+/** The options every call takes, in `apiRequest` and `@halite/session/next`'s `api()`. */
+export type ApiCallOptions = {
+  /** A JSON body; sent with `Content-Type: application/json`. */
+  body?: unknown;
+  /** An ETag from an earlier answer: a 304 comes back as `ok` with no data. */
+  ifNoneMatch?: string;
+  idempotencyKey?: string;
+  /**
+   * How long to wait for this call, in milliseconds, before it counts as `unreachable`. Defaults to
+   * `API_TIMEOUT_MS` (20 s). A shorter limit suits a call the page's frame waits on: `/me` is local
+   * and answers in milliseconds, so the layout gives it 2 s and draws without it after that.
+   * Covers the whole answer, headers and body.
+   */
+  timeoutMs?: number;
+};
 
 export type ApiSettings = {
   /** The Rust app's own address, `http://127.0.0.1:<port>` (never another host). */
@@ -101,6 +117,8 @@ async function problemFrom(res: Response): Promise<ApiProblem> {
   };
 }
 
+const unreachable = (): { ok: false; problem: ApiProblem } => ({ ok: false, problem: { kind: "unreachable", status: 0 } });
+
 /**
  * One call to the app's API on behalf of the person whose session cookie it carries. Only that
  * cookie is forwarded, never the browser's other cookies or headers.
@@ -110,9 +128,12 @@ export async function apiRequest<T>(
   sessionCookie: string | undefined,
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
-  options: { body?: unknown; ifNoneMatch?: string; idempotencyKey?: string; fetch?: typeof fetch } = {},
+  options: ApiCallOptions & { fetch?: typeof fetch } = {},
 ): Promise<ApiResult<T>> {
   const url = apiUrl(settings.baseUrl, path);
+  const timeoutMs = options.timeoutMs ?? API_TIMEOUT_MS;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw new RangeError(`not a time limit in milliseconds: ${timeoutMs}`);
+  const signal = AbortSignal.timeout(timeoutMs);
   const headers: Record<string, string> = {
     Accept: "application/json",
     [FRONTEND_SECRET_HEADER]: settings.secret,
@@ -129,14 +150,21 @@ export async function apiRequest<T>(
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
       cache: "no-store",
       redirect: "manual",
-      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+      signal,
     });
   } catch {
-    return { ok: false, problem: { kind: "unreachable", status: 0 } };
+    return unreachable();
   }
   if (res.status === 304) return { ok: true, status: 304, data: undefined as T, ...(options.ifNoneMatch ? { etag: options.ifNoneMatch } : {}) };
   if (!res.ok) return { ok: false, problem: await problemFrom(res) };
   const etag = res.headers.get("etag") ?? undefined;
-  const data = (res.status === 204 ? undefined : await res.json()) as T;
+  let data: T;
+  try {
+    data = (res.status === 204 ? undefined : await res.json()) as T;
+  } catch (e) {
+    // A body that stops arriving past the limit is the same as no answer; a malformed one is a bug.
+    if (signal.aborted) return unreachable();
+    throw e;
+  }
   return { ok: true, status: res.status, data, ...(etag ? { etag } : {}) };
 }

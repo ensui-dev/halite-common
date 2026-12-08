@@ -18,6 +18,18 @@ Settings, from the environment, checked once:
 - `HALITE_FRONTEND_SECRET`: at least 32 characters, the same value the Rust app is given.
 - `HALITE_SESSION_COOKIE`: the Rust app's session cookie name (`__Host-halite` for Halite Deploy).
 
+Each call waits 20 s (`API_TIMEOUT_MS`, pattern 4's "didn't answer in 20 s") before it counts as
+`unreachable`. `timeoutMs` changes that for one call, for example the frame's `/me`, which is local
+and answers in milliseconds, so a hung app shouldn't hold a blank page for 20 s:
+
+```ts
+const me = await api<Me>("GET", "/api/v1/me", { timeoutMs: 2_000 }); // past 2 s: unreachable
+```
+
+The limit covers the whole answer, body included. It must be a positive whole number of
+milliseconds; anything else throws a `RangeError`. Other options: `body`, `ifNoneMatch` and
+`idempotencyKey` (the `ApiCallOptions` type).
+
 Only `/api/v1/…` paths are accepted, so a crafted path can't reach another route or host. Results
 sort failures the way pattern 4 needs them: `unreachable`, `server`, `refused` (with `code`,
 `detail` and field `errors`), or `signed-out`.
