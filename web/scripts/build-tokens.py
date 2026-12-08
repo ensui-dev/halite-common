@@ -31,10 +31,11 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "packages",
 ALIAS = re.compile(r"^\{([^{}]+)\}$")
 
 # A two-line web row (design web/components.md rows; pattern 8): padding space.scale.3 above and
-# below, a title.row line and a detail line. 68 px at the default 16 px text size, and it grows with
-# the reader's text size. The Android and iOS row sizes are for the phones only.
+# below, a title.row line, the space.scale.1 gap and a detail line. 72 px at the default 16 px text
+# size, and it grows with the reader's text size. The Android and iOS row sizes are for the phones only.
 WEB_ROW = ("--halite-size-row-web: calc(2 * var(--halite-space-scale-3)"
            " + var(--halite-type-title-row-size) * var(--halite-type-title-row-line-height)"
+           " + var(--halite-space-scale-1)"
            " + var(--halite-type-detail-size) * var(--halite-type-detail-line-height));")
 
 # The top-bar mark's colours (D25), from the design's web/proposals/marks/working/README.md, "Web

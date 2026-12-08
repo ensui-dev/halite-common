@@ -105,6 +105,53 @@
   block-size: var(--halite-size-row-web);
 }
 
+/* Row skeletons: the real row's anatomy (padding, title.row line, gap, detail line, divider). */
+.skeletonRows {
+  display: flex;
+  flex-direction: column;
+}
+
+.skeletonRow {
+  display: flex;
+  gap: var(--halite-space-inline);
+  align-items: flex-start;
+  box-sizing: border-box;
+  block-size: var(--halite-size-row-web);
+  padding-block: var(--halite-space-scale-3);
+}
+
+.skeletonRow + .skeletonRow {
+  border-block-start: 1px solid var(--halite-color-border-subtle);
+  block-size: calc(var(--halite-size-row-web) + 1px);
+}
+
+.rowGlyph {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block: calc((var(--halite-type-title-row-size) * var(--halite-type-title-row-line-height) - 16px) / 2);
+  border-radius: var(--halite-radius-full);
+}
+
+.rowLines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--halite-space-scale-1);
+}
+
+.rowTitle {
+  inline-size: 60%;
+  block-size: var(--halite-type-title-row-size);
+  margin-block: calc((var(--halite-type-title-row-line-height) - 1) * var(--halite-type-title-row-size) / 2);
+}
+
+.rowDetail {
+  inline-size: 35%;
+  block-size: var(--halite-type-detail-size);
+  margin-block: calc((var(--halite-type-detail-line-height) - 1) * var(--halite-type-detail-size) / 2);
+}
+
 .h-control {
   block-size: var(--halite-size-control-default);
   border-radius: var(--halite-radius-full);

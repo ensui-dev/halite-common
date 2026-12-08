@@ -169,7 +169,7 @@
   --halite-type-title-section-size: 1.125rem;
   --halite-type-title-section-line-height: 1.4444;
   --halite-type-title-section-weight: 650;
-  --halite-size-row-web: calc(2 * var(--halite-space-scale-3) + var(--halite-type-title-row-size) * var(--halite-type-title-row-line-height) + var(--halite-type-detail-size) * var(--halite-type-detail-line-height));
+  --halite-size-row-web: calc(2 * var(--halite-space-scale-3) + var(--halite-type-title-row-size) * var(--halite-type-title-row-line-height) + var(--halite-space-scale-1) + var(--halite-type-detail-size) * var(--halite-type-detail-line-height));
 }
 
 @media (prefers-color-scheme: dark) {

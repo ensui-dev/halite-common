@@ -30,7 +30,8 @@ Two values the design states outside `tokens/`; the build script writes them int
 stylesheet (see `WEB_ROW` and `MARKS` in `web/scripts/build-tokens.py`).
 
 **`--halite-size-row-web`:** the height of a two-line web row: padding `space.scale.3` above and
-below, one `title.row` line and one `detail` line. It's a `calc()` of those tokens, so 68 px at the
+below, one `title.row` line, the `space.scale.1` gap and one `detail` line. It's a `calc()` of those
+tokens, so 72 px at the
 default text size, growing with the reader's text size. Use it for row skeletons and row minimums
 on the web; `--halite-size-row-android-*` and `--halite-size-row-ios` are for the phones only.
 

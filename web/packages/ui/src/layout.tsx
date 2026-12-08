@@ -79,6 +79,23 @@ export function Skeleton({
 }) {
   const count = lines ?? rows ?? 1;
   const shape = rows ? "row" : height;
+  if (rows) {
+    // Each row as the real two-line row draws it: a glyph, a title line and a detail line with the
+    // same gap, the row's padding, and a divider between rows, so nothing moves when they arrive.
+    return (
+      <div className={styles.skeletonRows} role="status" aria-label={label}>
+        {Array.from({ length: count }, (_, i) => (
+          <span key={i} className={styles.skeletonRow}>
+            <span className={cx(styles.bone, styles.rowGlyph)} />
+            <span className={styles.rowLines}>
+              <span className={cx(styles.bone, styles.rowTitle)} />
+              <span className={cx(styles.bone, styles.rowDetail)} />
+            </span>
+          </span>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className={styles.skeleton} role="status" aria-label={label}>
       {Array.from({ length: count }, (_, i) => (
