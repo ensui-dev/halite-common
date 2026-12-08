@@ -98,7 +98,7 @@
 }
 
 .h-row {
-  block-size: var(--halite-size-row-android-two-line);
+  block-size: var(--halite-size-row-web);
 }
 
 .h-control {
