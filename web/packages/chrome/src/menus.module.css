@@ -67,6 +67,16 @@
   color: var(--halite-color-text-muted);
 }
 
+/* Didn't load (S-1): the person glyph, muted, on the same surface.container circle. */
+.avatarFailed {
+  color: var(--halite-color-text-muted);
+}
+
+.failedCaption {
+  color: var(--halite-color-text-muted);
+  white-space: nowrap;
+}
+
 .popover {
   min-inline-size: 14rem;
   padding: var(--halite-space-scale-1);
