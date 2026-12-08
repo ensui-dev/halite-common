@@ -23,6 +23,11 @@ export type ButtonProps = Omit<AriaButtonProps, "children" | "className" | "styl
   pending?: boolean;
   /** Why the action is off, shown next to the button and linked to it ("Needs a connection."). */
   disabledReason?: string;
+  /**
+   * When the reason is shown on its own line elsewhere (as `ConfirmDialog` does, above its
+   * buttons): that element's id. The button is described by it and doesn't repeat the reason.
+   */
+  disabledReasonId?: string;
   icon?: ReactNode;
   className?: string;
 };
@@ -34,11 +39,13 @@ export function Button({
   pendingLabel,
   pending = false,
   disabledReason,
+  disabledReasonId,
   icon,
   className,
   ...rest
 }: ButtonProps) {
-  const reasonId = useId();
+  const ownReasonId = useId();
+  const reasonId = disabledReasonId ?? ownReasonId;
   const button = (
     <AriaButton
       {...rest}
@@ -51,7 +58,7 @@ export function Button({
       <span>{pending && pendingLabel ? pendingLabel : children}</span>
     </AriaButton>
   );
-  if (!disabledReason) return button;
+  if (!disabledReason || disabledReasonId) return button;
   return (
     <span className={styles.withReason}>
       {button}

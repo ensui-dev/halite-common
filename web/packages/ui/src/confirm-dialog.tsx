@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Button } from "./button";
 import styles from "./confirm-dialog.module.css";
@@ -25,7 +25,10 @@ export type ConfirmDialogProps = {
   onAcknowledge?: (acknowledged: boolean) => void;
   /** Highlights the acknowledgement (the server answered `major_confirmation_required`). */
   acknowledgementNeeded?: boolean;
-  /** "Confirm it's you", when the server asks (`reauthentication_required`), inline. */
+  /**
+   * "Confirm it's you", when the server asks (`reauthentication_required`), inline. When it
+   * appears in an open dialog, focus moves to its first field.
+   */
   reauth?: ReactNode;
   /** The server's sentence when it refused, with a way forward (pattern 4). */
   error?: ReactNode;
@@ -33,10 +36,24 @@ export type ConfirmDialogProps = {
   onConfirm: () => void;
 };
 
+const FIELDS = 'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])';
+
+/** Runs once when it mounts: focus moves to what `target` finds. */
+function FocusOnMount({ target }: { target: () => HTMLElement | null | undefined }) {
+  // Mount only: the target is read when the dialog (or the reauth slot) appears.
+  useEffect(() => target()?.focus(), []);
+  return null;
+}
+
 /**
  * Pattern 2: asks once, in words that say what will happen, to what, and whether it can be
- * undone. Never a browser dialog. Escape and Cancel close it (not while sending); Enter confirms
- * only from the confirm button, so nothing happens on a stray key press.
+ * undone. Never a browser dialog. Escape and Cancel close it (not while sending) and focus goes
+ * back to the button that opened it; Enter confirms only from the confirm button, so nothing
+ * happens on a stray key press.
+ *
+ * On open, a danger confirmation focuses its question, so it's read before anything can be
+ * pressed (`alertdialog`); the others (`dialog`) focus their first field, or the confirm button
+ * when there's none.
  */
 export function ConfirmDialog({
   isOpen,
@@ -56,6 +73,13 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const [acknowledged, setAcknowledged] = useState(false);
   const ackId = useId();
+  const reasonId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
+  const buttonsRef = useRef<HTMLDivElement>(null);
+  const reauthRef = useRef<HTMLDivElement>(null);
+  const danger = variant === "danger";
+  const reason = acknowledgement && !acknowledged ? "Tick the box above first." : undefined;
   const close = (open: boolean) => {
     if (!open) {
       setAcknowledged(false);
@@ -63,11 +87,15 @@ export function ConfirmDialog({
     }
     onOpenChange(open);
   };
+  const initialFocus = () =>
+    danger
+      ? headingRef.current
+      : (dialogRef.current?.querySelector<HTMLElement>(FIELDS) ?? buttonsRef.current?.querySelector<HTMLElement>("button:last-child:not([disabled])"));
   return (
     <ModalOverlay className={cx(styles.scrim)} isOpen={isOpen} onOpenChange={close} isDismissable={!pending} isKeyboardDismissDisabled={pending}>
       <Modal className={cx(styles.modal)}>
-        <Dialog className={cx(styles.dialog)} role="alertdialog">
-          <Heading slot="title" className={cx(styles.title, "title-section")}>
+        <Dialog ref={dialogRef} className={cx(styles.dialog)} role={danger ? "alertdialog" : "dialog"}>
+          <Heading ref={headingRef} slot="title" tabIndex={-1} className={cx(styles.title, "title-section")}>
             {title}
           </Heading>
           <div className={cx(styles.body, "body")}>{children}</div>
@@ -80,13 +108,23 @@ export function ConfirmDialog({
               <span>{acknowledgement}</span>
             </label>
           ) : null}
-          {reauth ? <div className={styles.reauth}>{reauth}</div> : null}
+          {reauth ? (
+            <div ref={reauthRef} className={styles.reauth}>
+              {reauth}
+              <FocusOnMount target={() => reauthRef.current?.querySelector<HTMLElement>(FIELDS)} />
+            </div>
+          ) : null}
           {error ? (
             <p className={cx(styles.error, "detail")} role="alert">
               {error}
             </p>
           ) : null}
-          <div className={styles.buttons}>
+          {reason ? (
+            <p id={reasonId} className={cx(styles.reason, "detail")}>
+              {reason}
+            </p>
+          ) : null}
+          <div ref={buttonsRef} className={styles.buttons}>
             <Button variant="secondary" onPress={() => !pending && close(false)}>
               Cancel
             </Button>
@@ -95,11 +133,13 @@ export function ConfirmDialog({
               pending={pending}
               pendingLabel={pendingLabel}
               onPress={onConfirm}
-              {...(acknowledgement && !acknowledged ? { disabledReason: "Tick the box above first." } : {})}
+              {...(reason ? { disabledReason: reason, disabledReasonId: reasonId } : {})}
             >
               {confirmLabel}
             </Button>
           </div>
+          {/* Last, so its effect runs after the reauth slot's: on open, this one decides. */}
+          <FocusOnMount target={initialFocus} />
         </Dialog>
       </Modal>
     </ModalOverlay>
