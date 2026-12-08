@@ -38,7 +38,7 @@ on the web; `--halite-size-row-android-*` and `--halite-size-row-ios` are for th
 **`--halite-mark-ink`:** the colour of the app's top-bar mark (D25, the salt cube, 2026-12-08),
 the 24 × 24 px `<app>-mark.svg` from the design's `web/proposals/marks/working/web/`, inlined,
 which draws in this one variable. It's set beside the theme, so the mark follows the theme menu
-(`data-theme`) as well as the system. More contrast keeps the same values. `--halite-mark-tile` and
+(`data-theme`) as well as the system. More contrast makes it stronger: it takes the app's more-contrast accent (D14). `--halite-mark-tile` and
 `--halite-mark-edge` are gone with the letter tiles.
 
 | App | Light tile / letters | Dark tile / letters |

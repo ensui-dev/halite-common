@@ -13,7 +13,7 @@ Writes, for each app in the resolver:
 Two web-only additions that the design states outside tokens/, written here so a rebuild keeps them:
 - `--halite-size-row-web`, a two-line web row's height, computed from the tokens (WEB_ROW below);
 - `--halite-mark-ink`, the top-bar mark's one colour for the apps that have a working mark (MARKS
-  below), light on :root and dark in the dark blocks.
+  below), light on :root and dark in the dark blocks; more contrast takes the app's stronger accent.
 
 The design workspace has no remote, so CI can't run this: the output is committed, and the design
 commit it came from is written into css/SOURCE. Run it again after a token change and review the
@@ -54,6 +54,14 @@ def mark(app, dark):
     if app not in MARKS:
         return []
     return [f"--halite-mark-ink: {MARKS[app][1 if dark else 0]};"]
+
+
+def mark_more_contrast(app):
+    """More contrast (D14) makes the mark stronger, like everything else: it takes the app's
+    more-contrast accent, which is further from the page than the mark's own colour."""
+    if app not in MARKS:
+        return []
+    return ["--halite-mark-ink: var(--halite-color-accent);"]
 
 
 def main(tokens_dir):
@@ -198,13 +206,13 @@ def main(tokens_dir):
             block(':root[data-theme="dark"]', ["color-scheme: dark;"] + declarations(dark, True) + no_shadows(dark) + mark(app, True)),
             "",
             "@media (prefers-contrast: more) {",
-            block(":root", declarations(light_hc, True), "  "),
+            block(":root", declarations(light_hc, True) + mark_more_contrast(app), "  "),
             "",
             "  @media (prefers-color-scheme: dark) {",
-            block(':root:not([data-theme="light"])', declarations(dark_hc, True), "    "),
+            block(':root:not([data-theme="light"])', declarations(dark_hc, True) + mark_more_contrast(app), "    "),
             "  }",
             "",
-            block(':root[data-theme="dark"]', declarations(dark_hc, True), "  "),
+            block(':root[data-theme="dark"]', declarations(dark_hc, True) + mark_more_contrast(app), "  "),
             "}",
         ]
         with open(os.path.join(OUT, f"{app}.css"), "w", encoding="utf-8") as f:
