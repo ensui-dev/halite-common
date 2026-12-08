@@ -1,6 +1,6 @@
 {
   "name": "@halite/tokens",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "Halite's design tokens as CSS custom properties, one stylesheet per app, plus the type role classes.",
   "license": "MIT",
