@@ -175,4 +175,12 @@ describe("ConfirmDialog", () => {
     );
     expect(html).not.toContain("Deploy v1.5.0 to shop?");
   });
+
+  it("turns its confirm button off with the app's reason first, then the unticked box", async () => {
+    const { confirmOffReason } = await import("./confirm-dialog");
+    expect(confirmOffReason("vclubroom-prod is busy with job 61.", true)).toBe("vclubroom-prod is busy with job 61.");
+    expect(confirmOffReason(undefined, true)).toBe("Tick the box above first.");
+    expect(confirmOffReason(undefined, false)).toBeUndefined();
+    expect(confirmOffReason("", false)).toBeUndefined();
+  });
 });

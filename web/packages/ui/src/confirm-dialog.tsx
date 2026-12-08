@@ -33,10 +33,21 @@ export type ConfirmDialogProps = {
   /** The server's sentence when it refused, with a way forward (pattern 4). */
   error?: ReactNode;
   pending?: boolean;
+  /**
+   * Why the confirm button is off, in the app's words, when the app knows it can't go ahead:
+   * "vclubroom-prod is busy with job 61." Shown above the buttons and linked to the button
+   * (pattern 3). Comes before the acknowledgement's own reason.
+   */
+  disabledReason?: string;
   onConfirm: () => void;
 };
 
 const FIELDS = 'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])';
+
+/** Why the confirm button is off, if it is: the app's reason first, then the unticked box. */
+export function confirmOffReason(disabledReason: string | undefined, unticked: boolean): string | undefined {
+  return disabledReason || (unticked ? "Tick the box above first." : undefined);
+}
 
 /** Runs once when it mounts: focus moves to what `target` finds. */
 function FocusOnMount({ target }: { target: () => HTMLElement | null | undefined }) {
@@ -69,6 +80,7 @@ export function ConfirmDialog({
   reauth,
   error,
   pending = false,
+  disabledReason,
   onConfirm,
 }: ConfirmDialogProps) {
   const [acknowledged, setAcknowledged] = useState(false);
@@ -79,7 +91,7 @@ export function ConfirmDialog({
   const buttonsRef = useRef<HTMLDivElement>(null);
   const reauthRef = useRef<HTMLDivElement>(null);
   const danger = variant === "danger";
-  const reason = acknowledgement && !acknowledged ? "Tick the box above first." : undefined;
+  const reason = confirmOffReason(disabledReason, acknowledgement !== undefined && !acknowledged);
   const close = (open: boolean) => {
     if (!open) {
       setAcknowledged(false);

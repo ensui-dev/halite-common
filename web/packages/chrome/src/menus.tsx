@@ -42,6 +42,14 @@ const THEMES: { id: ThemeChoice; label: string }[] = [
 ];
 
 /**
+ * How Sign out signs out: a page that does it, or an action. Signing out changes state, so it
+ * can't be a plain link to the sign-out route (the Rust apps' route needs a POST with a CSRF
+ * token); an app with no such page passes `onSignOut`, for example a Server Action that ends the
+ * session and sends the person to the signed-out page.
+ */
+type SignOut = { signOutHref: string; onSignOut?: never } | { onSignOut: () => void | Promise<void>; signOutHref?: never };
+
+/**
  * The account slot (pattern 12): name, "Your role: viewer" (pattern 5), and a menu with Your
  * account, Theme (stored on this device, C.12) and Sign out. Its data comes from the server, so
  * the app renders it inside a `<Suspense>` hole with `AccountSkeleton` as the fallback.
@@ -51,7 +59,7 @@ export function AccountSlot({
   displayName,
   role,
   accountHref,
-  signOutHref,
+  ...signOut
 }: {
   /** The login. */
   name: string;
@@ -60,9 +68,7 @@ export function AccountSlot({
   /** Already worded by the app: "Your role: viewer". */
   role?: string;
   accountHref: string;
-  /** The Rust app's sign-out route, which needs a POST with its CSRF token: the app passes a page that does it. */
-  signOutHref: string;
-}) {
+} & SignOut) {
   const [theme, setTheme] = useState<ThemeChoice>("system");
   useEffect(() => setTheme(readTheme()), []);
   return (
@@ -84,6 +90,10 @@ export function AccountSlot({
           className={cx(styles.menu)}
           aria-label="Account"
           onAction={(key) => {
+            if (key === "sign-out" && signOut.onSignOut) {
+              void signOut.onSignOut();
+              return;
+            }
             const choice = THEMES.find((t) => `theme-${t.id}` === key)?.id;
             if (choice) {
               applyTheme(choice);
@@ -105,7 +115,7 @@ export function AccountSlot({
             ))}
           </MenuSection>
           <Separator className={cx(styles.separator)} />
-          <MenuItem id="sign-out" href={signOutHref} className={cx(styles.item)}>
+          <MenuItem id="sign-out" {...(signOut.signOutHref ? { href: signOut.signOutHref } : {})} className={cx(styles.item)}>
             Sign out
           </MenuItem>
         </Menu>

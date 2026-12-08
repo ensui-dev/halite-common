@@ -105,3 +105,15 @@ describe("AppFrame's links", () => {
     expect(page("/")).not.toContain("data-client");
   });
 });
+
+describe("AccountSlot", () => {
+  it("signs out through a page or through an action, never both or neither", () => {
+    const action = async () => {};
+    expect(renderToString(<AccountSlot name="lee-m" accountHref="/account" onSignOut={action} />)).toContain("lee-m");
+    expect(renderToString(<AccountSlot name="lee-m" accountHref="/account" signOutHref="/auth/sign-out" />)).toContain("lee-m");
+    // @ts-expect-error: one way to sign out, not two.
+    void (<AccountSlot name="lee-m" accountHref="/account" signOutHref="/auth/sign-out" onSignOut={action} />);
+    // @ts-expect-error: Sign out has to do something.
+    void (<AccountSlot name="lee-m" accountHref="/account" />);
+  });
+});

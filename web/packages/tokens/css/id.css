@@ -230,6 +230,7 @@
     --halite-shadow-overlay: none;
     --halite-mark-tile: #102034;
     --halite-mark-ink: #91c1ff;
+    --halite-mark-edge: #5d81ae;
   }
 }
 
@@ -288,6 +289,7 @@
   --halite-shadow-overlay: none;
   --halite-mark-tile: #102034;
   --halite-mark-ink: #91c1ff;
+  --halite-mark-edge: #5d81ae;
 }
 
 @media (prefers-contrast: more) {

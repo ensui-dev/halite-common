@@ -13,7 +13,8 @@ Writes, for each app in the resolver:
 Two web-only additions that the design states outside tokens/, written here so a rebuild keeps them:
 - `--halite-size-row-web`, a two-line web row's height, computed from the tokens (WEB_ROW below);
 - `--halite-mark-tile` and `--halite-mark-ink`, the top-bar mark's colours for the apps that have a
-  web mark (MARKS below), light on :root and dark in the dark blocks.
+  web mark (MARKS below), light on :root and dark in the dark blocks; and `--halite-mark-edge`, the
+  dark tile's 1 px inside edge, in the dark blocks only (light sets none, so the SVG draws none).
 
 The design workspace has no remote, so CI can't run this: the output is committed, and the design
 commit it came from is written into css/SOURCE. Run it again after a token change and review the
@@ -39,21 +40,25 @@ WEB_ROW = ("--halite-size-row-web: calc(2 * var(--halite-space-scale-3)"
            " + var(--halite-type-detail-size) * var(--halite-type-detail-line-height));")
 
 # The top-bar mark's colours (D25), from the design's web/proposals/marks/working/README.md, "Web
-# favicon set": (light tile, light letters), (dark tile, dark letters). More contrast keeps the same
-# pairs. Apps without a web mark yet (projects, desk, dash) get none: their CSS falls back.
+# favicon set": (light tile, light letters), (dark tile, dark letters, dark edge). The dark tiles are
+# about 1.08:1 against the dark surfaces, so in dark the tile gets an edge: the letters' colour
+# mixed 60 % into the tile (2026-12-08). More contrast keeps the same pairs. Apps without a web mark yet (projects, desk, dash) get none: their CSS falls back.
 MARKS = {
-    "deploy": (("#007a70", "#ffffff"), ("#002622", "#04c5b5")),
-    "fleet": (("#007a70", "#ffffff"), ("#002622", "#04c5b5")),
-    "id": (("#0050a0", "#ffffff"), ("#102034", "#91c1ff")),
-    "vault": (("#1d565f", "#ffffff"), ("#00252a", "#3ba9ba")),
+    "deploy": (("#007a70", "#ffffff"), ("#002622", "#04c5b5", "#02857a")),
+    "fleet": (("#007a70", "#ffffff"), ("#002622", "#04c5b5", "#02857a")),
+    "id": (("#0050a0", "#ffffff"), ("#102034", "#91c1ff", "#5d81ae")),
+    "vault": (("#1d565f", "#ffffff"), ("#00252a", "#3ba9ba", "#237480")),
 }
 
 
 def mark(app, dark):
     if app not in MARKS:
         return []
-    tile, ink = MARKS[app][1 if dark else 0]
-    return [f"--halite-mark-tile: {tile};", f"--halite-mark-ink: {ink};"]
+    if not dark:
+        tile, ink = MARKS[app][0]
+        return [f"--halite-mark-tile: {tile};", f"--halite-mark-ink: {ink};"]
+    tile, ink, edge = MARKS[app][1]
+    return [f"--halite-mark-tile: {tile};", f"--halite-mark-ink: {ink};", f"--halite-mark-edge: {edge};"]
 
 
 def main(tokens_dir):
